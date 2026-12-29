@@ -154,6 +154,7 @@ export function VerbaWorkspace() {
   const [importError, setImportError] = useState<string | null>(null);
   const [statusAnnouncement, setStatusAnnouncement] = useState<string>("");
   const [isWasmReady, setIsWasmReady] = useState(false);
+  const [mobileSwapActive, setMobileSwapActive] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -786,9 +787,15 @@ export function VerbaWorkspace() {
     }
   };
 
+  const handleSelectMobileTab = (tab: MobileTab) => {
+    setMobileTab(tab);
+    setMobileSwapActive(false);
+    window.requestAnimationFrame(() => setMobileSwapActive(true));
+  };
+
   const focusSpanInSource = (target: HighlightTarget) => {
     setActiveHighlight({ ...target, pulseKey: Date.now() });
-    setMobileTab("source");
+    handleSelectMobileTab("source");
   };
 
   const focusRequirementFromSource = (
@@ -942,7 +949,7 @@ export function VerbaWorkspace() {
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isWasmReady ? "bg-[#22C55E]" : "bg-[#F5A623]"
+                    isWasmReady ? "bg-[#22C55E] verba-live-dot" : "bg-[#F5A623]"
                   }`}
                 />
                 <span>verba-core.wasm</span>
@@ -1019,7 +1026,10 @@ export function VerbaWorkspace() {
           <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14">
             {/* Left Column (1.08fr) — Pure Action Stage */}
             <div>
-              <section aria-label="Value Proposition" className="mb-7 max-w-xl">
+              <section
+                aria-label="Value Proposition"
+                className="verba-enter verba-delay-1 mb-7 max-w-xl"
+              >
                 <h2 className="text-[1.85rem] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[2.35rem]">
                   <span className="block text-[#11131D]">
                     Turn messy client messages
@@ -1033,7 +1043,7 @@ export function VerbaWorkspace() {
 
               <section
                 aria-label="Client Request Input"
-                className="verba-glass-light rounded-[28px] p-6 sm:p-7"
+                className="verba-glass-light verba-enter verba-delay-2 rounded-[28px] p-6 sm:p-7"
               >
                 <div className="mb-3.5 flex items-center justify-between gap-3">
                   <label
@@ -1085,10 +1095,10 @@ export function VerbaWorkspace() {
                       type="button"
                       disabled={isAnalyzing}
                       onClick={() => handleAnalyze()}
-                      className="verba-cta-primary verba-interactive inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="group verba-cta-primary verba-interactive inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold hover:-translate-y-[1px] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <span>Verify &amp; Extract Brief</span>
-                      <ArrowUpRight className="h-4 w-4" />
+                      <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
                     </button>
                   </div>
                 </div>
@@ -1107,7 +1117,7 @@ export function VerbaWorkspace() {
                 {preflightState && (
                   <div
                     aria-live="polite"
-                    className="verba-obsidian-surface verba-glass-obsidian verba-fade-in mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] px-4 py-2.5 text-[11px] text-[#D1D5DB]"
+                    className="verba-obsidian-surface verba-glass-obsidian verba-reveal-down mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] px-4 py-2.5 text-[11px] text-[#D1D5DB]"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-[#FFFFFF]">
@@ -1165,7 +1175,10 @@ export function VerbaWorkspace() {
               </section>
 
               {/* Airy Try a sample 2x2 Grid */}
-              <section aria-label="Quick Samples" className="mt-7">
+              <section
+                aria-label="Quick Samples"
+                className="verba-enter verba-delay-3 mt-7"
+              >
                 <h3 className="mb-3.5 text-sm font-medium text-[#6B7280]">
                   Try a sample
                 </h3>
@@ -1186,10 +1199,10 @@ export function VerbaWorkspace() {
                         onBlur={() => setHoveredSampleId(null)}
                         onClick={() => handleAnalyze(sample.text, sample.id)}
                         title={sample.summary}
-                        className={`verba-interactive group flex cursor-pointer items-center justify-between gap-3.5 rounded-[22px] p-4.5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
+                        className={`group flex cursor-pointer items-center justify-between gap-3.5 rounded-[22px] p-4.5 text-left transition-all duration-200 ease-[var(--ease-tactile)] hover:-translate-y-[2px] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${
                           isSelected
                             ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
-                            : "verba-glass-light text-[#11131D] hover:-translate-y-[1px] hover:bg-white/75 hover:shadow-[0_12px_32px_-12px_rgba(17,19,29,0.14)]"
+                            : "verba-glass-light text-[#11131D] hover:border-black/[0.14] hover:bg-white/85 hover:shadow-[0_12px_32px_-12px_rgba(17,19,29,0.14)]"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
@@ -1219,7 +1232,7 @@ export function VerbaWorkspace() {
 
                         <span
                           aria-hidden="true"
-                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-hover:scale-105 ${
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-105 ${
                             isSelected
                               ? "bg-[#FFFFFF] text-[#11131D]"
                               : "bg-[#11131D] text-[#FFFFFF]"
@@ -1228,7 +1241,7 @@ export function VerbaWorkspace() {
                           {isSelected ? (
                             <Check className="h-4 w-4" />
                           ) : (
-                            <ArrowUpRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                            <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
                           )}
                         </span>
                       </button>
@@ -1474,7 +1487,7 @@ export function VerbaWorkspace() {
         {!hasResult && !isAnalyzing && (
           <section
             aria-label="How Verba works"
-            className="mt-16 grid grid-cols-1 gap-5 md:grid-cols-3"
+            className="verba-enter verba-delay-4 mt-16 grid grid-cols-1 gap-5 md:grid-cols-3"
           >
             <div className="verba-glass-light rounded-[24px] p-6">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
@@ -1861,8 +1874,8 @@ export function VerbaWorkspace() {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setMobileTab(tab.id)}
-                    className={`verba-interactive flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold ${
+                    onClick={() => handleSelectMobileTab(tab.id)}
+                    className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 py-2 text-xs font-semibold transition-all duration-200 ease-[var(--ease-tactile)] ${
                       active
                         ? "bg-[#11131D] text-[#FFFFFF] shadow-xs"
                         : "text-[#6B7280] hover:text-[#11131D]"
@@ -1886,8 +1899,12 @@ export function VerbaWorkspace() {
             <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
               {/* Left Column: Pinned Original Message */}
               <div
-                className={`verba-fade-in verba-stagger-1 lg:col-span-5 lg:sticky lg:top-[152px] ${
-                  mobileTab === "source" ? "block" : "hidden lg:block"
+                className={`verba-enter verba-delay-1 lg:col-span-5 lg:sticky lg:top-[152px] ${
+                  mobileTab === "source"
+                    ? mobileSwapActive
+                      ? "block verba-mobile-swap"
+                      : "block"
+                    : "hidden lg:block"
                 }`}
               >
                 <SourceHighlighter
@@ -1924,13 +1941,17 @@ export function VerbaWorkspace() {
                 {/* Brief + Requirements Section */}
                 <div
                   className={`space-y-6 ${
-                    mobileTab === "brief" ? "block" : "hidden lg:block"
+                    mobileTab === "brief"
+                      ? mobileSwapActive
+                        ? "block verba-mobile-swap"
+                        : "block"
+                      : "hidden lg:block"
                   }`}
                 >
                   {/* Verified Requirements Breakdown */}
                   <section
                     aria-label="Verified Requirements Breakdown"
-                    className="verba-sheet verba-fade-in verba-stagger-2 overflow-hidden rounded-[24px]"
+                    className="verba-sheet verba-enter verba-delay-2 overflow-hidden rounded-[24px]"
                   >
                     <header className="space-y-3 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-5 sm:px-7">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2079,7 +2100,7 @@ export function VerbaWorkspace() {
                                 onMouseLeave={() => {
                                   if (req.span) setHoveredSpan(null);
                                 }}
-                                className={`verba-interactive rounded-[22px] p-5 sm:p-6 ${
+                                className={`rounded-[22px] p-5 transition-all duration-200 ease-[var(--ease-tactile)] sm:p-6 ${
                                   isSelected
                                     ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
                                     : isHovered
@@ -2204,16 +2225,16 @@ export function VerbaWorkspace() {
                                           reqIndex: idx,
                                         })
                                       }
-                                      className={`verba-interactive inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full ${
+                                      className={`group verba-interactive inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full ${
                                         isSelected
                                           ? "bg-[#FFFFFF] text-[#11131D]"
-                                          : "bg-[#11131D] text-[#FFFFFF] hover:bg-[#1E2233]"
+                                          : "bg-[#11131D] text-[#FFFFFF] hover:scale-105 hover:bg-[#1E2233] active:scale-95"
                                       }`}
                                     >
                                       {isSelected ? (
                                         <Check className="h-4 w-4" />
                                       ) : (
-                                        <ArrowUpRight className="h-4 w-4" />
+                                        <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
                                       )}
                                     </button>
                                   ) : (
@@ -2233,38 +2254,44 @@ export function VerbaWorkspace() {
                     })()}
                   </section>
 
-                  <BriefEditor
-                    brief={editableBrief}
-                    questions={questions}
-                    readiness={liveReadiness ?? wasmResult.readiness}
-                    verificationSummary={wasmResult.verification.summary}
-                    revisionLabel={revisionLabel}
-                    readOnly={
-                      isViewingOlderRevision ||
-                      snapshotIntegrity?.status === "tampered"
-                    }
-                    sealInfo={snapshotIntegrity}
-                    isSavingSnapshot={isSavingSnapshot}
-                    onSaveSnapshot={handleSaveSnapshot}
-                    onComputeSealForPrint={handleComputeSealForPrint}
-                    onChange={(nextBrief) => {
-                      if (
+                  <div className="verba-enter verba-delay-3">
+                    <BriefEditor
+                      brief={editableBrief}
+                      questions={questions}
+                      readiness={liveReadiness ?? wasmResult.readiness}
+                      verificationSummary={wasmResult.verification.summary}
+                      revisionLabel={revisionLabel}
+                      readOnly={
                         isViewingOlderRevision ||
                         snapshotIntegrity?.status === "tampered"
-                      ) {
-                        return;
                       }
-                      setEditableBrief(nextBrief);
-                      markWorkspaceEdited();
-                    }}
-                  />
+                      sealInfo={snapshotIntegrity}
+                      isSavingSnapshot={isSavingSnapshot}
+                      onSaveSnapshot={handleSaveSnapshot}
+                      onComputeSealForPrint={handleComputeSealForPrint}
+                      onChange={(nextBrief) => {
+                        if (
+                          isViewingOlderRevision ||
+                          snapshotIntegrity?.status === "tampered"
+                        ) {
+                          return;
+                        }
+                        setEditableBrief(nextBrief);
+                        markWorkspaceEdited();
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {/* Editable, Checkable & Reorderable Client Questions */}
                 <div
-                  className={
-                    mobileTab === "questions" ? "block" : "hidden lg:block"
-                  }
+                  className={`verba-enter verba-delay-3 ${
+                    mobileTab === "questions"
+                      ? mobileSwapActive
+                        ? "block verba-mobile-swap"
+                        : "block"
+                      : "hidden lg:block"
+                  }`}
                 >
                   <ClientQuestionsPanel
                     questions={questions}

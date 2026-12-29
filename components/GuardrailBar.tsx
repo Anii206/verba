@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -53,6 +54,53 @@ function readinessChipStyle(score: number): string {
   return "border-[#FB7185]/40 bg-[#FB7185]/15 text-[#FFF1F2]";
 }
 
+function useAnimatedScore(target: number, durationMs = 400): number {
+  const clampedTarget = Math.max(0, Math.min(100, Math.round(target)));
+  const [displayValue, setDisplayValue] = useState(clampedTarget);
+  const currentRef = useRef(clampedTarget);
+  const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduced) {
+      currentRef.current = clampedTarget;
+      setDisplayValue(clampedTarget);
+      hasMountedRef.current = true;
+      return;
+    }
+
+    const from = hasMountedRef.current ? currentRef.current : 0;
+    hasMountedRef.current = true;
+
+    if (from === clampedTarget) {
+      setDisplayValue(clampedTarget);
+      return;
+    }
+
+    let rafId = 0;
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(from + (clampedTarget - from) * eased);
+      currentRef.current = next;
+      setDisplayValue(next);
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [clampedTarget, durationMs]);
+
+  return displayValue;
+}
+
 export function GuardrailBar({
   mode,
   model,
@@ -64,13 +112,14 @@ export function GuardrailBar({
   const { verification, vagueScan, contradictions, executionMs } = wasmResult;
   const { summary } = verification;
   const clampedScore = Math.max(0, Math.min(100, readiness.score));
+  const animatedScore = useAnimatedScore(clampedScore, 400);
   const circumference = 2 * Math.PI * 6;
   const strokeOffset = circumference * (1 - clampedScore / 100);
 
   return (
     <section
       aria-label="Rust/WASM Guardrail Readout"
-      className="verba-obsidian-surface verba-glass-obsidian verba-fade-in rounded-[24px] px-5 py-3.5 text-[#FFFFFF] lg:sticky lg:top-[72px] lg:z-20 sm:px-6"
+      className="verba-obsidian-surface verba-glass-obsidian verba-enter rounded-[24px] px-5 py-3.5 text-[#FFFFFF] lg:sticky lg:top-[72px] lg:z-20 sm:px-6"
     >
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
         {/* Left Group: Obsidian Integrity & Readiness Summary */}
@@ -113,7 +162,7 @@ export function GuardrailBar({
                 className="verba-ring-progress"
               />
             </svg>
-            Readiness {readiness.score}%
+            Readiness {animatedScore}%
           </span>
 
           <span

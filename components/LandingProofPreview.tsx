@@ -201,11 +201,12 @@ export function LandingProofPreview({
   const circumference = 2 * Math.PI * 12;
   const strokeOffset =
     circumference * (1 - Math.max(0, Math.min(100, activeScore)) / 100);
+  const previewKey = isLiveTyping ? "live-typing" : targetSample.id;
 
   return (
     <aside
       aria-label="Live Engine Preview"
-      className="verba-fade-in relative"
+      className="verba-enter verba-delay-2 relative"
     >
       {/* Primary Smoked Obsidian Card */}
       <div className="verba-obsidian-silk verba-glass-obsidian verba-obsidian-surface rounded-[28px] p-7 pb-10 text-[#FFFFFF]">
@@ -248,58 +249,60 @@ export function LandingProofPreview({
           </div>
         </div>
 
-        <p className="mt-4 text-xs font-medium tracking-wide text-[#9CA3AF]">
-          {activeSourceLabel}
-        </p>
-
-        {/* Client Excerpt Glass Well */}
-        <div className="mt-2.5 rounded-[18px] border border-white/[0.1] bg-white/[0.05] p-4">
-          <p className="text-[14.5px] leading-relaxed text-[#E5E7EB]">
-            {activeExcerpt}
+        <div key={previewKey} className="verba-preview-swap">
+          <p className="mt-4 text-xs font-medium tracking-wide text-[#9CA3AF]">
+            {activeSourceLabel}
           </p>
-        </div>
 
-        {/* Clean 3-Row Proof Ledger */}
-        <ul className="mt-5 space-y-3.5 text-xs">
-          {activeRows.map((row, idx) => {
-            const dotClass =
-              row.tone === "confirmed"
-                ? "bg-[#22C55E]"
-                : row.tone === "vague"
-                ? "bg-[#F5A623]"
-                : "bg-[#FB7185]";
+          {/* Client Excerpt Glass Well */}
+          <div className="mt-2.5 rounded-[18px] border border-white/[0.1] bg-white/[0.05] p-4">
+            <p className="text-[14.5px] leading-relaxed text-[#E5E7EB]">
+              {activeExcerpt}
+            </p>
+          </div>
 
-            return (
-              <li
-                key={`${row.label}-${idx}`}
-                className="flex items-center justify-between gap-3"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
-                  />
-                  <span
-                    className={`truncate font-medium ${
-                      row.tone === "blocked" && !isLiveTyping
-                        ? "line-through text-[#FDA4AF]"
-                        : "text-[#FFFFFF]"
-                    }`}
-                  >
-                    {row.label}
+          {/* Clean 3-Row Proof Ledger */}
+          <ul className="mt-5 space-y-3.5 text-xs">
+            {activeRows.map((row, idx) => {
+              const dotClass =
+                row.tone === "confirmed"
+                  ? "bg-[#22C55E]"
+                  : row.tone === "vague"
+                  ? "bg-[#F5A623]"
+                  : "bg-[#FB7185]";
+
+              return (
+                <li
+                  key={`${row.label}-${idx}`}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
+                    />
+                    <span
+                      className={`truncate font-medium ${
+                        row.tone === "blocked" && !isLiveTyping
+                          ? "line-through text-[#FDA4AF]"
+                          : "text-[#FFFFFF]"
+                      }`}
+                    >
+                      {row.label}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-mono-telemetry text-[11px] text-[#9CA3AF]">
+                    {row.detail}
                   </span>
-                </div>
-                <span className="shrink-0 font-mono-telemetry text-[11px] text-[#9CA3AF]">
-                  {row.detail}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
 
       {/* Overlapping Floating Frosted Glass Seal Card */}
-      <div className="verba-glass-light relative z-10 mx-5 -mt-5 flex items-center justify-between gap-4 rounded-[24px] p-5">
+      <div className="verba-glass-light verba-enter verba-delay-3 relative z-10 mx-5 -mt-5 flex items-center justify-between gap-4 rounded-[24px] p-5 transition-transform duration-200 hover:-translate-y-[2px]">
         <div className="min-w-0">
           <div className="text-[15px] font-semibold tracking-[-0.01em] text-[#11131D]">
             Quote-Verified Brief

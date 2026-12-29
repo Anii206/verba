@@ -112,7 +112,7 @@ export function GuardrailAuditDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/65 backdrop-blur-[10px] sm:items-stretch"
+      className="verba-scrim-in fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/65 backdrop-blur-[10px] sm:items-stretch"
       role="dialog"
       aria-modal="true"
       aria-label="Rust/WASM Guardrail Audit Log"
@@ -122,7 +122,7 @@ export function GuardrailAuditDrawer({
         }
       }}
     >
-      <aside className="verba-fade-in verba-scroll flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-t-[32px] bg-[#F6F6F8] shadow-2xl sm:h-full sm:max-h-none sm:rounded-t-none sm:rounded-l-[32px]">
+      <aside className="verba-drawer-in-up sm:verba-drawer-in-right verba-scroll flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-t-[32px] bg-[#F6F6F8] shadow-2xl sm:h-full sm:max-h-none sm:rounded-t-none sm:rounded-l-[32px]">
         {/* Frosted Sticky Sheet Header with centered dark status pill and 40px circular close button */}
         <header className="sticky top-0 z-10 border-b border-black/[0.06] bg-white/85 px-5 pt-4 pb-4 backdrop-blur-md sm:px-7">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -139,9 +139,9 @@ export function GuardrailAuditDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close audit log"
-              className="verba-interactive inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F2F3F6] text-[#11131D] hover:bg-[#E5E7EB]"
+              className="group verba-interactive inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F2F3F6] text-[#11131D] hover:scale-105 hover:bg-[#E5E7EB] active:scale-95"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
             </button>
           </div>
 

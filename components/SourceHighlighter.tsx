@@ -349,8 +349,12 @@ export function SourceHighlighter({
           } else {
             let className = "rounded-[3px] transition-colors ";
             if (seg.isSelected) {
+              const flashClass =
+                (activeHighlight?.pulseKey ?? 0) % 2 === 0
+                  ? "verba-quote-flash"
+                  : "verba-quote-flash-alt";
               className +=
-                "highlight-active bg-[#11131D] py-[1px] text-[#FFFFFF] font-medium ";
+                `${flashClass} bg-[#11131D] py-[1px] text-[#FFFFFF] font-medium `;
               if (hasVague) {
                 className +=
                   "underline decoration-[#F5A623] decoration-wavy underline-offset-[5px] cursor-pointer ";
@@ -453,7 +457,7 @@ export function SourceHighlighter({
           role="dialog"
           aria-label={`Clarification prompt for ${popover.term.term}`}
           style={{ top: `${popover.top}px`, left: `${popover.left}px` }}
-          className="verba-fade-in verba-glass-light absolute z-30 w-[min(316px,calc(100%-24px))] rounded-[18px] p-4 shadow-[0_14px_34px_-8px_rgba(17,19,29,0.22),0_2px_6px_-1px_rgba(17,19,29,0.06)]"
+          className="verba-pop-in verba-glass-light absolute z-30 w-[min(316px,calc(100%-24px))] rounded-[18px] p-4 shadow-[0_14px_34px_-8px_rgba(17,19,29,0.22),0_2px_6px_-1px_rgba(17,19,29,0.06)]"
         >
           <span
             aria-hidden="true"

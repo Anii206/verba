@@ -391,7 +391,7 @@ export function BriefEditor({
       {isPreviewOpen && (
         <div
           ref={previewPanelRef}
-          className="verba-fade-in verba-glass-light mx-6 my-4 rounded-[20px] p-4 sm:mx-7"
+          className="verba-pop-in verba-glass-light mx-6 my-4 rounded-[20px] p-4 sm:mx-7"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -465,7 +465,7 @@ export function BriefEditor({
             return (
               <div
                 key={field.key}
-                className={`verba-interactive rounded-[20px] p-4 ${
+                className={`rounded-[20px] p-4 transition-[background-color,border-color,box-shadow] duration-250 ease-[var(--ease-tactile)] ${
                   unconfirmed
                     ? "border border-dashed border-[#F5A623]/70 bg-[#F2F3F6]"
                     : "border border-black/[0.06] bg-[#FFFFFF] shadow-[0_2px_10px_-4px_rgba(17,19,29,0.05)]"
@@ -479,12 +479,18 @@ export function BriefEditor({
                     {field.label}
                   </label>
                   {unconfirmed ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6300]">
+                    <span
+                      key={`${field.key}-tbc`}
+                      className="verba-pop-in inline-flex items-center gap-1 rounded-full bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6300]"
+                    >
                       <span className="h-1.5 w-1.5 rounded-full bg-[#F5A623]" aria-hidden="true" />
                       To be confirmed
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-semibold text-[#065F46]">
+                    <span
+                      key={`${field.key}-ok`}
+                      className="verba-pop-in inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-semibold text-[#065F46]"
+                    >
                       <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
                       Confirmed
                     </span>
