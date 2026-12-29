@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
-import {
-  JetBrains_Mono,
-  Newsreader,
-  Plus_Jakarta_Sans,
-} from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-});
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -56,9 +47,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen border-t-[2px] border-[#101B2D] bg-[#F5F7FB] text-[#101B2D] antialiased selection:bg-[#2563EB]/15 selection:text-[#101B2D]">
+      <body className="min-h-screen bg-[#F6F6F8] text-[#11131D] antialiased selection:bg-[#11131D]/12 selection:text-[#11131D]">
         {children}
       </body>
     </html>

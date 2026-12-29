@@ -1,26 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f5f7fb;
+  --canvas: #f6f6f8;
   --surface: #ffffff;
-  --well: #f1f5f9;
-  --well-alt: #eef2f8;
-  --border: #e2e8f0;
-  --ink: #101b2d;
-  --ink-muted: #475569;
-  --ink-subtle: #64748b;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --mint: #22c7a5;
-  --mint-ink: #0b6e5b;
-  --mint-soft: #ecfdf8;
+  --surface-muted: #f2f3f6;
+  --obsidian: #11131d;
+  --obsidian-hover: #1e2233;
+  --ink: #11131d;
+  --ink-secondary: #6b7280;
+  --ink-faint: #9ca3af;
+  --gold: #f5a623;
 
-  --verba-font-serif: var(--font-serif), "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  --verba-font-sans: var(--font-sans), "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --verba-font-sans: var(--font-sans), "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --verba-font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: #d4d7df transparent;
 }
 
 html,
@@ -31,7 +26,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Custom refined slate scrollbars (Windows Chrome/Edge & Firefox) */
+/* Custom refined neutral scrollbars */
 :root::-webkit-scrollbar,
 .verba-scroll::-webkit-scrollbar {
   width: 7px;
@@ -45,7 +40,7 @@ body {
 
 :root::-webkit-scrollbar-thumb,
 .verba-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: #d4d7df;
   border-radius: 9999px;
   border: 1.5px solid transparent;
   background-clip: content-box;
@@ -53,16 +48,16 @@ body {
 
 :root::-webkit-scrollbar-thumb:hover,
 .verba-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: #9ca3af;
 }
 
 .verba-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: #d4d7df transparent;
 }
 
 .font-editorial {
-  font-family: var(--verba-font-serif);
+  font-family: var(--verba-font-sans);
 }
 
 .font-mono-telemetry {
@@ -72,21 +67,27 @@ body {
 
 .verba-sheet {
   background-color: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow:
-    0 1px 2px rgba(16, 27, 45, 0.04),
-    0 8px 24px -12px rgba(16, 27, 45, 0.08);
+  border: 1px solid rgba(17, 19, 29, 0.06);
+  box-shadow: 0 4px 20px -8px rgba(17, 19, 29, 0.06);
+}
+
+/* Signature Active Obsidian Silk Surface */
+.verba-obsidian-silk {
+  background-color: #11131d;
+  background-image:
+    radial-gradient(ellipse 65% 85% at 78% 115%, rgba(212, 163, 94, 0.28), transparent 62%),
+    radial-gradient(ellipse 45% 55% at 18% -15%, rgba(245, 166, 35, 0.12), transparent 60%);
 }
 
 .verba-cta-primary {
-  background-color: var(--accent);
+  background-color: var(--obsidian);
   color: #ffffff;
-  border: 1px solid var(--accent-hover);
+  border: 1px solid var(--obsidian);
 }
 
 .verba-cta-primary:hover:not(:disabled) {
-  background-color: var(--accent-hover);
-  border-color: #1e40af;
+  background-color: var(--obsidian-hover);
+  border-color: var(--obsidian-hover);
 }
 
 .verba-interactive {
@@ -97,8 +98,13 @@ body {
 
 /* Crisp focus-visible ring across all interactive elements */
 :is(a, button, input, textarea, select, [tabindex], [role="button"], [role="tab"]):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--obsidian);
   outline-offset: 2px;
+}
+
+.verba-obsidian-surface :is(a, button, input, textarea, select, [tabindex], [role="button"], [role="tab"]):focus-visible,
+.verba-obsidian-silk :is(a, button, input, textarea, select, [tabindex], [role="button"], [role="tab"]):focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Smooth readiness ring stroke transition */
@@ -111,10 +117,10 @@ body {
 @keyframes verba-pulse-highlight {
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45);
+    box-shadow: 0 0 0 2px rgba(17, 19, 29, 0.38);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.16);
+    box-shadow: 0 0 0 5px rgba(245, 166, 35, 0.25);
   }
 }
 
@@ -160,7 +166,7 @@ body {
 }
 
 .verba-skeleton-line {
-  background-color: #e2e8f0;
+  background-color: #e5e7eb;
   animation: verba-skeleton-pulse 1.5s ease-in-out infinite;
 }
 
@@ -189,14 +195,14 @@ body {
   html,
   body {
     background: #ffffff !important;
-    color: #101b2d !important;
+    color: #11131d !important;
     border-top: none !important;
     font-size: 11pt;
   }
 
   .verba-sheet {
     background: #ffffff !important;
-    border-color: #cbd5e1 !important;
+    border-color: #d4d7df !important;
     box-shadow: none !important;
   }
 

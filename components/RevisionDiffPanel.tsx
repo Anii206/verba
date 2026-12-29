@@ -41,19 +41,19 @@ export function RevisionDiffPanel({
   return (
     <section
       aria-label="Revision Convergence Summary"
-      className="verba-sheet verba-fade-in rounded-xl px-4 py-3 sm:px-5"
+      className="verba-sheet verba-fade-in rounded-[22px] px-4 py-3.5 sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 py-1 text-xs font-semibold text-[#101B2D]">
-            <GitBranch className="h-3.5 w-3.5 text-[#2563EB]" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3 py-1 text-xs font-semibold text-[#11131D]">
+            <GitBranch className="h-3.5 w-3.5 text-[#11131D]" />
             Revision History
           </span>
 
           <div
             role="group"
             aria-label="Switch revision snapshot"
-            className="flex flex-wrap items-center gap-1"
+            className="flex flex-wrap items-center gap-1 rounded-full bg-[#F2F3F6] p-1"
           >
             {revisions.map((rev, idx) => {
               const active = idx === activeIndex;
@@ -62,10 +62,10 @@ export function RevisionDiffPanel({
                   key={rev.id}
                   type="button"
                   onClick={() => onSelectRevision(idx)}
-                  className={`verba-interactive cursor-pointer rounded-full border px-2.5 py-0.5 font-mono-telemetry text-xs font-semibold ${
+                  className={`verba-interactive cursor-pointer rounded-full px-3 py-0.5 font-mono-telemetry text-xs font-semibold ${
                     active
-                      ? "border-[#2563EB] bg-[#2563EB] text-[#FFFFFF]"
-                      : "border-[#E2E8F0] bg-[#F8FAFC] text-[#101B2D] hover:border-[#94A3B8] hover:bg-[#F1F5F9]"
+                      ? "bg-[#11131D] text-[#FFFFFF]"
+                      : "text-[#6B7280] hover:text-[#11131D]"
                   }`}
                 >
                   Rev {rev.roundNumber}
@@ -75,12 +75,12 @@ export function RevisionDiffPanel({
           </div>
 
           {isViewingOlder && (
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-medium text-[#B45309]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#FDE68A] bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-medium text-[#9A6300]">
               Read-only snapshot
               <button
                 type="button"
                 onClick={() => onSelectRevision(latestIndex)}
-                className="cursor-pointer font-semibold underline underline-offset-2 hover:text-[#101B2D]"
+                className="cursor-pointer font-semibold underline underline-offset-2 hover:text-[#11131D]"
               >
                 Back to latest
               </button>
@@ -89,8 +89,9 @@ export function RevisionDiffPanel({
         </div>
 
         {latestDiff && (
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="inline-flex items-center gap-1 font-mono-telemetry font-semibold text-[#0B6E5B]">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-3 py-1 font-mono-telemetry font-semibold text-[#065F46]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
               Readiness {latestDiff.readiness_before}%
               <ArrowRight className="h-3 w-3" />
               {latestDiff.readiness_after}% (
@@ -98,12 +99,12 @@ export function RevisionDiffPanel({
               {latestDiff.readiness_delta} pts)
             </span>
 
-            <span className="rounded-full border border-[#99E9D5] bg-[#ECFDF8] px-2.5 py-0.5 font-medium text-[#0B6E5B]">
+            <span className="rounded-full bg-[#ECFDF5] px-2.5 py-1 font-medium text-[#065F46]">
               {latestDiff.newly_confirmed.length} newly confirmed
             </span>
 
             {latestDiff.resolved_conflicts.length > 0 && (
-              <span className="rounded-full border border-[#99E9D5] bg-[#ECFDF8] px-2.5 py-0.5 font-medium text-[#0B6E5B]">
+              <span className="rounded-full bg-[#ECFDF5] px-2.5 py-1 font-medium text-[#065F46]">
                 {latestDiff.resolved_conflicts.length}{" "}
                 {latestDiff.resolved_conflicts.length === 1
                   ? "conflict"
@@ -113,7 +114,7 @@ export function RevisionDiffPanel({
             )}
 
             {latestDiff.scope_additions.length > 0 && (
-              <span className="rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-0.5 font-medium text-[#B45309]">
+              <span className="rounded-full bg-[#FEF9EC] px-2.5 py-1 font-medium text-[#9A6300]">
                 +{latestDiff.scope_additions.length} scope{" "}
                 {latestDiff.scope_additions.length === 1
                   ? "addition"
@@ -124,7 +125,7 @@ export function RevisionDiffPanel({
             <button
               type="button"
               onClick={() => setExpanded((e) => !e)}
-              className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#101B2D] hover:border-[#94A3B8] hover:bg-[#F5F7FB]"
+              className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#F2F3F6] px-3 py-1 text-xs font-semibold text-[#11131D] hover:bg-[#E5E7EB]"
             >
               {expanded ? (
                 <>
@@ -141,34 +142,34 @@ export function RevisionDiffPanel({
       </div>
 
       {expanded && latestDiff && (
-        <div className="verba-fade-in mt-3 space-y-3 border-t border-[#E2E8F0] pt-3 text-xs">
+        <div className="verba-fade-in mt-3.5 space-y-3 border-t border-black/[0.06] pt-3.5 text-xs">
           <div className="grid gap-3 sm:grid-cols-2">
             {/* Newly Confirmed / Upgraded */}
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <div className="mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#0B6E5B]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#22C7A5]" />
+            <div className="rounded-[18px] bg-[#F2F3F6] p-3.5">
+              <div className="mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#065F46]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
                 Upgraded &amp; Confirmed ({latestDiff.upgraded_items.length})
               </div>
               {latestDiff.upgraded_items.length === 0 ? (
-                <p className="text-[#475569]">No status changes in this round.</p>
+                <p className="text-[#6B7280]">No status changes in this round.</p>
               ) : (
                 <ul className="space-y-1.5">
                   {latestDiff.upgraded_items.map((item, idx) => (
                     <li
                       key={`${item.title}-${idx}`}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1.5"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-[#FFFFFF] px-3 py-2 shadow-2xs"
                     >
                       <div className="min-w-0">
-                        <span className="font-medium text-[#101B2D]">
+                        <span className="font-medium text-[#11131D]">
                           {item.title}
                         </span>
-                        <div className="mt-0.5 text-[11px] text-[#64748B]">
+                        <div className="mt-0.5 text-[11px] text-[#6B7280]">
                           {item.from_status} →{" "}
                           <strong
                             className={
                               item.kind === "regressed"
-                                ? "text-[#BE123C]"
-                                : "text-[#0B6E5B]"
+                                ? "text-[#9F1239]"
+                                : "text-[#065F46]"
                             }
                           >
                             {item.to_status}
@@ -181,7 +182,7 @@ export function RevisionDiffPanel({
                           onClick={() =>
                             onHighlightQuote(item.span!, item.title)
                           }
-                          className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded border border-[#E2E8F0] bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-medium text-[#101B2D] hover:border-[#2563EB] hover:text-[#2563EB]"
+                          className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#11131D] px-2.5 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233]"
                         >
                           <Link2 className="h-3 w-3" />
                           Locate
@@ -195,13 +196,13 @@ export function RevisionDiffPanel({
 
             {/* Scope Additions & Resolved Conflicts */}
             <div className="space-y-3">
-              <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                <div className="mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#B45309]">
-                  <PlusCircle className="h-3.5 w-3.5" />
+              <div className="rounded-[18px] bg-[#F2F3F6] p-3.5">
+                <div className="mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#9A6300]">
+                  <PlusCircle className="h-3.5 w-3.5 text-[#F5A623]" />
                   Scope Additions ({latestDiff.scope_additions.length})
                 </div>
                 {latestDiff.scope_additions.length === 0 ? (
-                  <p className="text-[#475569]">
+                  <p className="text-[#6B7280]">
                     No new scope additions introduced.
                   </p>
                 ) : (
@@ -209,13 +210,13 @@ export function RevisionDiffPanel({
                     {latestDiff.scope_additions.map((add, idx) => (
                       <li
                         key={`${add.title}-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-1.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#FDE68A] bg-[#FEF9EC] px-3 py-2"
                       >
                         <div className="min-w-0">
-                          <span className="font-medium text-[#101B2D]">
+                          <span className="font-medium text-[#11131D]">
                             {add.title}
                           </span>
-                          <span className="ml-1.5 text-[10px] font-semibold uppercase text-[#B45309]">
+                          <span className="ml-1.5 text-[10px] font-semibold uppercase text-[#9A6300]">
                             ({add.status})
                           </span>
                         </div>
@@ -225,7 +226,7 @@ export function RevisionDiffPanel({
                             onClick={() =>
                               onHighlightQuote(add.span!, add.title)
                             }
-                            className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded border border-[#FCD34D] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-medium text-[#B45309] hover:border-[#2563EB] hover:text-[#2563EB]"
+                            className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#11131D] px-2.5 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233]"
                           >
                             <Link2 className="h-3 w-3" />
                             Locate
@@ -239,13 +240,13 @@ export function RevisionDiffPanel({
 
               {(latestDiff.resolved_conflicts.length > 0 ||
                 latestDiff.new_conflicts.length > 0) && (
-                <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                  <div className="mb-1.5 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#101B2D]">
-                    <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
+                <div className="rounded-[18px] bg-[#F2F3F6] p-3.5">
+                  <div className="mb-1.5 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#11131D]">
+                    <Sparkles className="h-3.5 w-3.5 text-[#F5A623]" />
                     Conflict Convergence
                   </div>
                   {latestDiff.resolved_conflicts.map((c, idx) => (
-                    <p key={`res-${idx}`} className="text-[#0B6E5B]">
+                    <p key={`res-${idx}`} className="text-[#065F46]">
                       ✓ Resolved {c.category} conflict (&ldquo;{c.quote_a}&rdquo;
                       vs. &ldquo;{c.quote_b}&rdquo;)
                     </p>
@@ -253,9 +254,9 @@ export function RevisionDiffPanel({
                   {latestDiff.new_conflicts.map((c, idx) => (
                     <p
                       key={`new-${idx}`}
-                      className="mt-1 flex items-center gap-1 text-[#BE123C]"
+                      className="mt-1 flex items-center gap-1 text-[#9F1239]"
                     >
-                      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
                       New {c.category} conflict: &ldquo;{c.quote_a}&rdquo; vs.
                       &ldquo;{c.quote_b}&rdquo;
                     </p>

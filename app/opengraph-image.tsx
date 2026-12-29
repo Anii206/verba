@@ -17,11 +17,11 @@ export default function Image() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#F5F7FB",
-          color: "#101B2D",
+          backgroundColor: "#F6F6F8",
+          color: "#11131D",
           padding: "56px 68px",
-          border: "14px solid #101B2D",
-          fontFamily: "Georgia, serif",
+          border: "14px solid #11131D",
+          fontFamily: "sans-serif",
         }}
       >
         <div
@@ -42,8 +42,8 @@ export default function Image() {
               style={{
                 width: "52px",
                 height: "52px",
-                borderRadius: "12px",
-                backgroundColor: "#101B2D",
+                borderRadius: "14px",
+                backgroundColor: "#11131D",
                 color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
@@ -58,7 +58,7 @@ export default function Image() {
               style={{
                 fontSize: "30px",
                 fontWeight: 700,
-                color: "#101B2D",
+                color: "#11131D",
               }}
             >
               Verba
@@ -68,14 +68,14 @@ export default function Image() {
           <div
             style={{
               display: "flex",
-              backgroundColor: "#FFFFFF",
-              border: "2px solid #E2E8F0",
+              backgroundColor: "#F2F3F6",
+              border: "1px solid rgba(17, 19, 29, 0.08)",
               borderRadius: "999px",
               padding: "8px 20px",
               fontSize: "20px",
               fontFamily: "sans-serif",
               fontWeight: 600,
-              color: "#2563EB",
+              color: "#11131D",
             }}
           >
             Rust/WASM Quote Guardrail
@@ -95,7 +95,7 @@ export default function Image() {
               fontSize: "62px",
               fontWeight: 700,
               lineHeight: 1.12,
-              color: "#101B2D",
+              color: "#11131D",
             }}
           >
             Quote-Verified Client Briefs Without AI Hallucinations.
@@ -105,7 +105,7 @@ export default function Image() {
               fontSize: "28px",
               lineHeight: 1.4,
               fontFamily: "sans-serif",
-              color: "#475569",
+              color: "#6B7280",
             }}
           >
             Deterministic UTF-16 span grounding, subjective term flagging, and
@@ -125,11 +125,10 @@ export default function Image() {
           <div
             style={{
               display: "flex",
-              backgroundColor: "#ECFDF8",
-              color: "#0B6E5B",
-              border: "1px solid #99E9D5",
-              borderRadius: "10px",
-              padding: "10px 18px",
+              backgroundColor: "#ECFDF5",
+              color: "#065F46",
+              borderRadius: "999px",
+              padding: "10px 22px",
             }}
           >
             Verbatim Quote Check
@@ -137,11 +136,10 @@ export default function Image() {
           <div
             style={{
               display: "flex",
-              backgroundColor: "#FFFBEB",
-              color: "#B45309",
-              border: "1px solid #FCD34D",
-              borderRadius: "10px",
-              padding: "10px 18px",
+              backgroundColor: "#FEF9EC",
+              color: "#9A6300",
+              borderRadius: "999px",
+              padding: "10px 22px",
             }}
           >
             Vague Term Scanner
@@ -149,11 +147,10 @@ export default function Image() {
           <div
             style={{
               display: "flex",
-              backgroundColor: "#EFF6FF",
-              color: "#1D4ED8",
-              border: "1px solid #BFDBFE",
-              borderRadius: "10px",
-              padding: "10px 18px",
+              backgroundColor: "#11131D",
+              color: "#FFFFFF",
+              borderRadius: "999px",
+              padding: "10px 22px",
             }}
           >
             Readiness Scoring

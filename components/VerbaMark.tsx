@@ -4,8 +4,8 @@ interface VerbaMarkProps {
 }
 
 /**
- * Geometric Verba monogram seal: Midnight Navy rounded square
- * with crisp white proof brackets / V-mark and #22C7A5 verification dot.
+ * Geometric Verba monogram seal: Obsidian rounded square (#11131D)
+ * with clean white proof brackets / V-mark and #F5A623 warm gold dot.
  */
 export function VerbaMark({ size = 28, className = "" }: VerbaMarkProps) {
   return (
@@ -17,30 +17,30 @@ export function VerbaMark({ size = 28, className = "" }: VerbaMarkProps) {
       aria-hidden="true"
       className={className}
     >
-      <rect width="28" height="28" rx="7" fill="#101B2D" />
+      <rect width="28" height="28" rx="8" fill="#11131D" />
       <rect
         x="1"
         y="1"
         width="26"
         height="26"
-        rx="6"
+        rx="7"
         stroke="#FFFFFF"
-        strokeOpacity="0.14"
+        strokeOpacity="0.12"
         strokeWidth="1"
       />
       {/* Left proof bracket */}
       <path
         d="M10.5 7.5H7.75C7.06 7.5 6.5 8.06 6.5 8.75V19.25C6.5 19.94 7.06 20.5 7.75 20.5H10.5"
-        stroke="#94A3B8"
-        strokeWidth="1.6"
+        stroke="#9CA3AF"
+        strokeWidth="1.55"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       {/* Right proof bracket */}
       <path
         d="M17.5 7.5H20.25C20.94 7.5 21.5 8.06 21.5 8.75V19.25C21.5 19.94 20.94 20.5 20.25 20.5H17.5"
-        stroke="#94A3B8"
-        strokeWidth="1.6"
+        stroke="#9CA3AF"
+        strokeWidth="1.55"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -52,7 +52,7 @@ export function VerbaMark({ size = 28, className = "" }: VerbaMarkProps) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="14" cy="8.5" r="1.45" fill="#22C7A5" />
+      <circle cx="14" cy="8.5" r="1.5" fill="#F5A623" />
     </svg>
   );
 }
