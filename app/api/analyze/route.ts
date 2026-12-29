@@ -3,8 +3,10 @@ import { runDeterministicFallback } from "@/lib/fallback-analyzer";
 import {
   AnalyzeDraftResponseSchema,
   AnalyzeRequestSchema,
+  MAX_INPUT_CHARS,
   type AnalyzeApiResponse,
   type AnalyzeDraftResponse,
+  type FallbackReason,
 } from "@/lib/schemas";
 
 const SYSTEM_PROMPT = `You are Verba, a strict scope-verification analyst for software and digital product teams.
@@ -44,6 +46,22 @@ Rules:
 2. Any brief field not explicitly stated MUST be strictly "To be confirmed".
 3. Order client_questions by priority (High first, then Medium, then Low).`;
 
+class UpstreamHttpError extends Error {
+  status: number;
+  constructor(status: number) {
+    super(`Upstream LLM HTTP ${status}`);
+    this.name = "UpstreamHttpError";
+    this.status = status;
+  }
+}
+
+class InvalidLlmResponseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidLlmResponseError";
+  }
+}
+
 function extractJsonObject(raw: string): unknown {
   const trimmed = raw.trim();
   const withoutFences = trimmed
@@ -57,9 +75,13 @@ function extractJsonObject(raw: string): unknown {
     const firstBrace = withoutFences.indexOf("{");
     const lastBrace = withoutFences.lastIndexOf("}");
     if (firstBrace !== -1 && lastBrace > firstBrace) {
-      return JSON.parse(withoutFences.slice(firstBrace, lastBrace + 1));
+      try {
+        return JSON.parse(withoutFences.slice(firstBrace, lastBrace + 1));
+      } catch {
+        throw new InvalidLlmResponseError("Malformed JSON in LLM completion.");
+      }
     }
-    throw new Error("Upstream response did not contain valid JSON.");
+    throw new InvalidLlmResponseError("LLM completion did not contain JSON.");
   }
 }
 
@@ -100,7 +122,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          parsedRequest.error.issues[0]?.message ?? "Invalid request payload.",
+          parsedRequest.error.issues[0]?.message ??
+          `Invalid request payload (max ${MAX_INPUT_CHARS.toLocaleString()} characters).`,
       },
       { status: 400 }
     );
@@ -117,7 +140,7 @@ export async function POST(request: Request) {
     const responsePayload: AnalyzeApiResponse = {
       mode: "fallback",
       model: "deterministic-local-v1",
-      fallbackReason: "LLM_API_KEY is not configured",
+      fallback_reason: "no_api_key",
       draft: runDeterministicFallback(text),
     };
     return NextResponse.json(responsePayload, { status: 200 });
@@ -146,33 +169,62 @@ export async function POST(request: Request) {
     });
 
     if (!upstreamResponse.ok) {
-      throw new Error(`Upstream API returned HTTP ${upstreamResponse.status}`);
+      throw new UpstreamHttpError(upstreamResponse.status);
     }
 
-    const completion = (await upstreamResponse.json()) as {
+    let completion: {
       choices?: Array<{ message?: { content?: string } }>;
     };
+    try {
+      completion = (await upstreamResponse.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+    } catch {
+      throw new InvalidLlmResponseError("Upstream returned non-JSON payload.");
+    }
+
     const content = completion.choices?.[0]?.message?.content;
     if (!content) {
-      throw new Error("Upstream API returned an empty completion.");
+      throw new InvalidLlmResponseError("Upstream returned empty content.");
     }
 
     const rawJson = extractJsonObject(content);
-    const validatedDraft = AnalyzeDraftResponseSchema.parse(rawJson);
+    const validated = AnalyzeDraftResponseSchema.safeParse(rawJson);
+    if (!validated.success) {
+      throw new InvalidLlmResponseError("LLM JSON failed schema validation.");
+    }
 
     const responsePayload: AnalyzeApiResponse = {
       mode: "ai",
       model,
-      draft: normalizeBriefFields(validatedDraft),
+      draft: normalizeBriefFields(validated.data),
     };
     return NextResponse.json(responsePayload, { status: 200 });
   } catch (err) {
-    const reason =
-      err instanceof Error ? err.message : "Upstream LLM call failed";
+    let fallbackReason: FallbackReason = "upstream_error";
+    let statusCode = "N/A";
+    let errorType = "UnknownError";
+
+    if (err instanceof InvalidLlmResponseError) {
+      fallbackReason = "invalid_response";
+      errorType = err.name;
+    } else if (err instanceof UpstreamHttpError) {
+      fallbackReason = "upstream_error";
+      statusCode = String(err.status);
+      errorType = err.name;
+    } else if (err instanceof Error) {
+      fallbackReason = "upstream_error";
+      errorType = err.name || "Error";
+    }
+
+    console.warn(
+      `[Verba /api/analyze] Falling back to offline mode (reason=${fallbackReason}, http_status=${statusCode}, error_type=${errorType})`
+    );
+
     const responsePayload: AnalyzeApiResponse = {
       mode: "fallback",
       model: "deterministic-local-v1",
-      fallbackReason: reason,
+      fallback_reason: fallbackReason,
       draft: runDeterministicFallback(text),
     };
     return NextResponse.json(responsePayload, { status: 200 });

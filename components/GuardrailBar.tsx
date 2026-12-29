@@ -4,16 +4,45 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  Gauge,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import type { WasmVerificationResult } from "@/lib/schemas";
+import type {
+  FallbackReason,
+  ReadinessOutput,
+  WasmVerificationResult,
+} from "@/lib/schemas";
 
 interface GuardrailBarProps {
   mode: "ai" | "fallback";
   model: string;
-  fallbackReason?: string;
+  fallbackReason?: FallbackReason;
   wasmResult: WasmVerificationResult;
+  readiness: ReadinessOutput;
+}
+
+function describeFallbackReason(reason?: FallbackReason): string {
+  switch (reason) {
+    case "no_api_key":
+      return "Offline Mode (no_api_key): LLM_API_KEY is not configured in environment.";
+    case "upstream_error":
+      return "Offline Mode (upstream_error): Upstream LLM endpoint request failed or timed out.";
+    case "invalid_response":
+      return "Offline Mode (invalid_response): Upstream LLM returned malformed JSON or failed schema validation.";
+    default:
+      return "Offline Deterministic Mode active.";
+  }
+}
+
+function readinessChipStyle(score: number): string {
+  if (score >= 75) {
+    return "border-[#1F5E3B]/35 bg-[#E7F2EB] text-[#184B2E]";
+  }
+  if (score >= 45) {
+    return "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08]";
+  }
+  return "border-[#B95B66]/45 bg-[#F9E6E8] text-[#7E1D2A]";
 }
 
 export function GuardrailBar({
@@ -21,6 +50,7 @@ export function GuardrailBar({
   model,
   fallbackReason,
   wasmResult,
+  readiness,
 }: GuardrailBarProps) {
   const { verification, vagueScan, executionMs } = wasmResult;
   const { summary } = verification;
@@ -41,7 +71,16 @@ export function GuardrailBar({
             {executionMs.toFixed(2)} ms
           </span>
           <span
-            title={fallbackReason}
+            title={`${readiness.tbc_fields} TBC brief fields · ${readiness.blocking_unknowns} blocking unknowns`}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${readinessChipStyle(
+              readiness.score
+            )}`}
+          >
+            <Gauge className="h-3.5 w-3.5" />
+            Readiness {readiness.score}%
+          </span>
+          <span
+            title={mode === "fallback" ? describeFallbackReason(fallbackReason) : `Live AI model: ${model}`}
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
               mode === "fallback"
                 ? "border-[#D8B480] bg-[#FDF1DC] text-[#7A4106]"

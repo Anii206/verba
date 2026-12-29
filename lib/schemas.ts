@@ -1,11 +1,16 @@
 import { z } from "zod";
 
+export const MAX_INPUT_CHARS = 12000;
+
 export const AnalyzeRequestSchema = z.object({
   text: z
     .string()
     .trim()
     .min(5, "Please paste a client message (at least 5 characters).")
-    .max(30000, "Client message must be under 30,000 characters."),
+    .max(
+      MAX_INPUT_CHARS,
+      `Client message must be under ${MAX_INPUT_CHARS.toLocaleString()} characters.`
+    ),
 });
 
 export const RequirementStatusSchema = z.enum([
@@ -57,15 +62,20 @@ export const AnalyzeDraftResponseSchema = z.object({
 
 export type AnalyzeDraftResponse = z.infer<typeof AnalyzeDraftResponseSchema>;
 
+export type FallbackReason =
+  | "no_api_key"
+  | "upstream_error"
+  | "invalid_response";
+
 export interface AnalyzeApiResponse {
   mode: "ai" | "fallback";
   model: string;
-  fallbackReason?: string;
+  fallback_reason?: FallbackReason;
   draft: AnalyzeDraftResponse;
 }
 
 export interface VerifiedRequirement {
-  title: StringOrEmpty;
+  title: string;
   category: string;
   status: RequirementStatus;
   original_status: RequirementStatus;
@@ -73,11 +83,10 @@ export interface VerifiedRequirement {
   note: string;
   quote_verified: boolean;
   span: [number, number] | null;
+  match_score: number;
   downgraded_by_guardrail: boolean;
   guardrail_reason: string | null;
 }
-
-type StringOrEmpty = string;
 
 export interface VerificationSummary {
   total_requirements: number;
@@ -96,6 +105,7 @@ export interface VerificationOutput {
 export interface VagueTermMatch {
   term: string;
   normalized_term: string;
+  category: string;
   span: [number, number];
   prompt: string;
 }
@@ -105,9 +115,20 @@ export interface VagueScanOutput {
   count: number;
 }
 
+export interface ReadinessOutput {
+  score: number;
+  confirmed: number;
+  unclear: number;
+  missing: number;
+  downgraded: number;
+  tbc_fields: number;
+  blocking_unknowns: number;
+}
+
 export interface WasmVerificationResult {
   verification: VerificationOutput;
   vagueScan: VagueScanOutput;
+  readiness: ReadinessOutput;
   executionMs: number;
 }
 

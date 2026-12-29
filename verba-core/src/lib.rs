@@ -29,7 +29,7 @@ enum DraftInput {
     List(Vec<DraftRequirement>),
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct VerifiedRequirement {
     pub title: String,
     pub category: String,
@@ -39,6 +39,7 @@ pub struct VerifiedRequirement {
     pub note: String,
     pub quote_verified: bool,
     pub span: Option<[usize; 2]>,
+    pub match_score: f64,
     pub downgraded_by_guardrail: bool,
     pub guardrail_reason: Option<String>,
 }
@@ -63,6 +64,7 @@ pub struct VerificationOutput {
 pub struct VagueTermMatch {
     pub term: String,
     pub normalized_term: String,
+    pub category: String,
     pub span: [usize; 2],
     pub prompt: String,
 }
@@ -71,6 +73,67 @@ pub struct VagueTermMatch {
 pub struct VagueScanOutput {
     pub terms: Vec<VagueTermMatch>,
     pub count: usize,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum VerifiedInput {
+    Wrapped {
+        requirements: Vec<VerifiedRequirementInput>,
+    },
+    List(Vec<VerifiedRequirementInput>),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct VerifiedRequirementInput {
+    pub status: RequirementStatus,
+    #[serde(default)]
+    pub downgraded_by_guardrail: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum DeliverableInput {
+    Text(String),
+    Item { text: String },
+}
+
+impl DeliverableInput {
+    fn as_text(&self) -> &str {
+        match self {
+            DeliverableInput::Text(s) => s,
+            DeliverableInput::Item { text } => text,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BriefInput {
+    #[serde(default)]
+    pub goal: String,
+    #[serde(default)]
+    pub target_users: String,
+    #[serde(default)]
+    pub scope: String,
+    #[serde(default)]
+    pub deliverables: Vec<DeliverableInput>,
+    #[serde(default)]
+    pub timeline: String,
+    #[serde(default)]
+    pub content_ownership: String,
+    #[serde(default)]
+    pub acceptance_criteria: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ReadinessOutput {
+    pub score: u8,
+    pub confirmed: usize,
+    pub unclear: usize,
+    pub missing: usize,
+    pub downgraded: usize,
+    pub tbc_fields: usize,
+    pub blocking_unknowns: usize,
 }
 
 struct NormalizedText {
@@ -210,24 +273,31 @@ fn find_verbatim_utf16_span(original_text: &str, quote: &str) -> Option<[usize; 
     fallback_match
 }
 
-fn extract_significant_tokens(text: &str) -> HashSet<String> {
+fn extract_meaningful_tokens(text: &str) -> Vec<String> {
     const STOPWORDS: &[&str] = &[
-        "the", "and", "for", "with", "that", "this", "from", "need", "want", "should", "will",
-        "have", "has", "are", "was", "were", "can", "could", "would", "into", "your", "our",
-        "their", "about", "make", "build", "create",
+        "a", "an", "the", "and", "or", "but", "for", "with", "that", "this", "from", "into",
+        "on", "in", "at", "by", "to", "of", "as", "is", "are", "was", "were", "be", "been",
+        "have", "has", "had", "can", "could", "will", "would", "should", "may", "might",
+        "need", "want", "make", "build", "create", "your", "our", "their", "its", "we", "you",
+        "they", "it",
     ];
     let stopwords: HashSet<&str> = STOPWORDS.iter().copied().collect();
 
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter_map(|raw| {
-            let lower = raw.to_lowercase();
-            if lower.len() >= 3 && !stopwords.contains(lower.as_str()) {
-                Some(lower)
-            } else {
-                None
-            }
-        })
-        .collect()
+    let mut seen = HashSet::new();
+    let mut tokens = Vec::new();
+
+    for raw in text.split(|c: char| !c.is_alphanumeric()) {
+        let lower: String = raw
+            .chars()
+            .map(canonicalize_char)
+            .collect::<String>()
+            .to_lowercase();
+        if lower.len() >= 2 && !stopwords.contains(lower.as_str()) && seen.insert(lower.clone()) {
+            tokens.push(lower);
+        }
+    }
+
+    tokens
 }
 
 fn tokens_match(a: &str, b: &str) -> bool {
@@ -239,41 +309,29 @@ fn tokens_match(a: &str, b: &str) -> bool {
     a_stem.len() >= 4 && a_stem == b_stem
 }
 
-fn is_partially_related(original_text: &str, quote: &str, title: &str) -> bool {
-    let source_tokens = extract_significant_tokens(original_text);
-    if source_tokens.is_empty() {
-        return false;
+fn compute_token_overlap_score(original_text: &str, quote: &str) -> f64 {
+    if quote.trim().is_empty() {
+        return 0.0;
+    }
+    let source_tokens = extract_meaningful_tokens(original_text);
+    let quote_tokens = extract_meaningful_tokens(quote);
+    if source_tokens.is_empty() || quote_tokens.is_empty() {
+        return 0.0;
     }
 
-    let count_matches = |tokens: &HashSet<String>| -> usize {
-        tokens
-            .iter()
-            .filter(|tok| source_tokens.iter().any(|src| tokens_match(tok, src)))
-            .count()
-    };
+    let matched = quote_tokens
+        .iter()
+        .filter(|qt| source_tokens.iter().any(|st| tokens_match(qt, st)))
+        .count();
 
-    let quote_tokens = extract_significant_tokens(quote);
-    if !quote_tokens.is_empty() {
-        let overlap = count_matches(&quote_tokens);
-        let ratio = overlap as f32 / quote_tokens.len() as f32;
-        if overlap >= 2 || (overlap >= 1 && ratio >= 0.25) {
-            return true;
-        }
-    }
-
-    let title_tokens = extract_significant_tokens(title);
-    if !title_tokens.is_empty() {
-        let overlap = count_matches(&title_tokens);
-        let ratio = overlap as f32 / title_tokens.len() as f32;
-        if overlap >= 2 || (overlap >= 1 && ratio >= 0.34) {
-            return true;
-        }
-    }
-
-    false
+    let raw = matched as f64 / quote_tokens.len() as f64;
+    (raw * 100.0).round() / 100.0
 }
 
-pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Result<VerificationOutput, String> {
+pub fn verify_extraction_internal(
+    original_text: &str,
+    draft_json: &str,
+) -> Result<VerificationOutput, String> {
     let parsed: DraftInput =
         serde_json::from_str(draft_json).map_err(|e| format!("Invalid draft JSON: {e}"))?;
 
@@ -295,6 +353,11 @@ pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Resu
                 } else {
                     find_verbatim_utf16_span(original_text, trimmed_quote)
                 };
+                let match_score = if span.is_some() {
+                    1.0
+                } else {
+                    compute_token_overlap_score(original_text, trimmed_quote)
+                };
                 verified.push(VerifiedRequirement {
                     title: item.title,
                     category: item.category,
@@ -304,6 +367,7 @@ pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Resu
                     note: item.note,
                     quote_verified: span.is_some(),
                     span,
+                    match_score,
                     downgraded_by_guardrail: false,
                     guardrail_reason: None,
                 });
@@ -319,14 +383,19 @@ pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Resu
                         note: item.note,
                         quote_verified: true,
                         span: Some(span),
+                        match_score: 1.0,
                         downgraded_by_guardrail: false,
                         guardrail_reason: None,
                     });
                 } else {
+                    let match_score = compute_token_overlap_score(original_text, trimmed_quote);
+                    let pct = (match_score * 100.0).round() as usize;
                     let reason = if trimmed_quote.is_empty() {
                         Some("Unclear item had no verbatim source quote attached.".to_string())
                     } else {
-                        Some("Attached quote could not be matched verbatim in the original message.".to_string())
+                        Some(format!(
+                            "Attached quote not found verbatim in source ({pct}% token overlap)."
+                        ))
                     };
                     verified.push(VerifiedRequirement {
                         title: item.title,
@@ -337,6 +406,7 @@ pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Resu
                         note: item.note,
                         quote_verified: false,
                         span: None,
+                        match_score,
                         downgraded_by_guardrail: false,
                         guardrail_reason: reason,
                     });
@@ -353,25 +423,26 @@ pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Resu
                         note: item.note,
                         quote_verified: true,
                         span: Some(span),
+                        match_score: 1.0,
                         downgraded_by_guardrail: false,
                         guardrail_reason: None,
                     });
                 } else {
-                    let partial = is_partially_related(original_text, trimmed_quote, &item.title);
-                    let (new_status, reason) = if trimmed_quote.is_empty() {
-                        (
-                            RequirementStatus::Missing,
-                            "Marked Confirmed without a verbatim quote; downgraded to Missing by Rust guardrail.".to_string(),
-                        )
-                    } else if partial {
+                    let match_score = compute_token_overlap_score(original_text, trimmed_quote);
+                    let pct = (match_score * 100.0).round() as usize;
+                    let (new_status, reason) = if match_score >= 0.55 {
                         (
                             RequirementStatus::Unclear,
-                            "Quote does not appear verbatim in the original message (partial word overlap only); downgraded from Confirmed to Unclear.".to_string(),
+                            format!(
+                                "Paraphrased wording ({pct}% token overlap) — verify exact client phrasing"
+                            ),
                         )
                     } else {
                         (
                             RequirementStatus::Missing,
-                            "Quote does not appear in the original message; downgraded from Confirmed to Missing by Rust guardrail.".to_string(),
+                            format!(
+                                "Unverified claim ({pct}% token overlap) — phrase not found verbatim in source"
+                            ),
                         )
                     };
 
@@ -384,6 +455,7 @@ pub fn verify_extraction_internal(original_text: &str, draft_json: &str) -> Resu
                         note: item.note,
                         quote_verified: false,
                         span: None,
+                        match_score,
                         downgraded_by_guardrail: true,
                         guardrail_reason: Some(reason),
                     });
@@ -450,7 +522,11 @@ fn is_word_char(ch: char) -> bool {
 
 fn prev_word_lower(chars: &[CharInfo], before_idx: usize) -> Option<String> {
     let mut i = before_idx;
-    while i > 0 && !chars[i - 1].ch.is_alphanumeric() && chars[i - 1].ch != '\'' && chars[i - 1].ch != '’' {
+    while i > 0
+        && !chars[i - 1].ch.is_alphanumeric()
+        && chars[i - 1].ch != '\''
+        && chars[i - 1].ch != '’'
+    {
         if !chars[i - 1].ch.is_whitespace() {
             return None;
         }
@@ -460,7 +536,11 @@ fn prev_word_lower(chars: &[CharInfo], before_idx: usize) -> Option<String> {
         return None;
     }
     let end = i;
-    while i > 0 && (chars[i - 1].ch.is_alphanumeric() || chars[i - 1].ch == '\'' || chars[i - 1].ch == '’') {
+    while i > 0
+        && (chars[i - 1].ch.is_alphanumeric()
+            || chars[i - 1].ch == '\''
+            || chars[i - 1].ch == '’')
+    {
         i -= 1;
     }
     let word: String = chars[i..end]
@@ -486,23 +566,98 @@ fn match_literal_at(chars: &[CharInfo], start: usize, pattern: &str) -> Option<u
     Some(start + pat_chars.len())
 }
 
-fn vague_prompt(normalized: &str) -> &'static str {
+fn match_around_number(chars: &[CharInfo], start: usize) -> Option<usize> {
+    let after_around = match_literal_at(chars, start, "around")?;
+    if after_around >= chars.len() || is_word_char(chars[after_around].ch) {
+        return None;
+    }
+
+    let mut ws = after_around;
+    while ws < chars.len() && (chars[ws].ch == ' ' || chars[ws].ch == '\t') {
+        ws += 1;
+    }
+    if ws == after_around || ws >= chars.len() {
+        return None;
+    }
+
+    let mut num_start = ws;
+    if matches!(chars[num_start].ch, '$' | '₹' | '€' | '£' | '~') {
+        num_start += 1;
+        while num_start < chars.len() && chars[num_start].ch == ' ' {
+            num_start += 1;
+        }
+    }
+    if num_start >= chars.len() || !chars[num_start].ch.is_ascii_digit() {
+        return None;
+    }
+
+    let mut num_end = num_start;
+    while num_end < chars.len()
+        && (chars[num_end].ch.is_ascii_digit()
+            || chars[num_end].ch == ','
+            || chars[num_end].ch == '.')
+    {
+        num_end += 1;
+    }
+    while num_end > num_start && matches!(chars[num_end - 1].ch, '.' | ',') {
+        num_end -= 1;
+    }
+    if num_end < chars.len() && matches!(chars[num_end].ch, 'k' | 'K' | 'm' | 'M') {
+        let after_suffix = num_end + 1;
+        if after_suffix == chars.len() || !is_word_char(chars[after_suffix].ch) {
+            num_end = after_suffix;
+        }
+    }
+
+    if num_end > num_start {
+        Some(num_end)
+    } else {
+        None
+    }
+}
+
+fn vague_prompt(category: &str, normalized: &str) -> &'static str {
     match normalized {
-        "modern" => "Ask what 'modern' means visually (e.g., reference sites, typography, spacing, or aesthetic).",
-        "simple" => "Clarify which flows should stay minimal and what core steps cannot be removed.",
-        "quickly" => "Request a concrete target launch date or turnaround milestone instead of 'quickly'.",
+        "modern" => "Ask what 'modern' means visually (reference sites, typography, spacing, or palette).",
+        "simple" => "Clarify which flows stay minimal and which core capabilities cannot be cut.",
+        "quickly" => "Request a concrete target date or sprint milestone instead of 'quickly'.",
         "asap" => "Confirm the exact deadline date and whether a phased launch is acceptable.",
-        "clean" => "Ask for 1–2 visual references illustrating what 'clean' means for layout density.",
-        "nice" => "Ask what makes the experience feel 'nice' (visual polish, animations, or tone).",
-        "fast" => "Define measurable speed expectations (page load target, API latency, or delivery timeline).",
-        "soon" => "Establish a specific calendar date or sprint window instead of 'soon'.",
-        "user-friendly" => "Clarify target user skill level and key usability or accessibility requirements.",
-        "responsive" => "Confirm required breakpoints (mobile, tablet, desktop) and any mobile-first priorities.",
-        "affordable" => "Confirm the explicit budget range or ceiling to align scope before building.",
-        "professional" => "Ask what signals 'professional' in their industry (brand guidelines, tone, trust badges).",
+        "clean" => "Ask for 1–2 reference layouts illustrating what 'clean' means for visual density.",
+        "nice" => "Ask what makes the experience feel 'nice' (visual polish, motion, or copy tone).",
+        "fast" => "Define measurable speed targets (load latency, API response time, or delivery window).",
+        "soon" => "Establish a specific calendar date or sprint target instead of 'soon'.",
+        "user-friendly" => "Clarify target user skill level and concrete usability or accessibility checks.",
+        "responsive" => "Confirm required breakpoints (mobile, tablet, desktop) and mobile-first priorities.",
+        "affordable" => "Confirm an explicit budget ceiling to align v1 scope before quoting.",
+        "budget-friendly" => "Ask for the exact budget range so non-essential features can be prioritized.",
+        "cheap" => "Confirm the maximum budget and which tradeoffs (templates vs. custom) are acceptable.",
+        "reasonable" => "Ask what numeric range or rate feels 'reasonable' for timeline or budget.",
+        "professional" => "Ask what signals 'professional' in their domain (brand guide, compliance, tone).",
         "etc." => "Ask the client to list every remaining item explicitly so hidden scope is not missed.",
-        "like X" => "Ask which specific features or aesthetics from the reference should be copied vs. excluded.",
-        _ => "Ask the client to define concrete, testable criteria for this phrase.",
+        "like X" => "Ask which specific workflows or styles from the reference should be copied vs. excluded.",
+        "similar to" => "Clarify which exact features from that reference are in scope for v1.",
+        "something like" => "Request concrete requirements instead of a broad 'something like' analogy.",
+        "maybe" => "Confirm whether this item is a firm v1 requirement or an optional Phase 2 idea.",
+        "probably" => "Ask the client to confirm yes/no so engineering estimates aren't built on guesses.",
+        "hopefully" => "Clarify whether this is a hard requirement or a stretch goal.",
+        "flexible" => "Confirm the hard constraints (latest launch date, max budget) behind 'flexible'.",
+        "eventually" => "Separate immediate v1 deliverables from future Phase 2 backlog items.",
+        "tbd" => "Assign an owner and deadline to resolve this TBD decision before kickoff.",
+        "minimal" => "Define the exact minimum feature set required for initial sign-off.",
+        "premium" => "Clarify which bespoke design, animation, or SLA expectations 'premium' implies.",
+        "intuitive" => "Specify the key user flows and onboarding expectations to test usability.",
+        "seamless" => "Identify which integrations or handoffs must run automatically with zero manual steps.",
+        "scalable" => "Confirm concrete traffic, concurrency, or data-volume targets for v1.",
+        "standard" => "Specify which industry standard or default convention is expected (auth, export, SLA).",
+        "basic" => "List the exact baseline fields, roles, or actions included in 'basic'.",
+        "around N" => "Replace the approximate number with a firm range, cap, or target figure.",
+        _ => match category {
+            "timeline" => "Establish a firm calendar date or milestone window.",
+            "budget" => "Confirm a numeric budget range or cap before scoping.",
+            "design" => "Request 1–2 visual references and concrete layout criteria.",
+            "reference" => "Specify which features from the reference are in scope vs. excluded.",
+            _ => "Define concrete, testable acceptance criteria for this phrase.",
+        },
     }
 }
 
@@ -511,22 +666,41 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
     let mut matches: Vec<VagueTermMatch> = Vec::new();
     let mut occupied_until_char_idx = 0usize;
 
-    let patterns: &[(&str, &str)] = &[
-        ("user-friendly", "user-friendly"),
-        ("user friendly", "user-friendly"),
-        ("professional", "professional"),
-        ("affordable", "affordable"),
-        ("responsive", "responsive"),
-        ("quickly", "quickly"),
-        ("modern", "modern"),
-        ("simple", "simple"),
-        ("clean", "clean"),
-        ("asap", "asap"),
-        ("nice", "nice"),
-        ("fast", "fast"),
-        ("soon", "soon"),
-        ("etc.", "etc."),
-        ("etc", "etc."),
+    let patterns: &[(&str, &str, &str)] = &[
+        ("budget-friendly", "budget-friendly", "budget"),
+        ("budget friendly", "budget-friendly", "budget"),
+        ("user-friendly", "user-friendly", "design"),
+        ("user friendly", "user-friendly", "design"),
+        ("something like", "something like", "reference"),
+        ("similar to", "similar to", "reference"),
+        ("professional", "professional", "design"),
+        ("reasonable", "reasonable", "budget"),
+        ("affordable", "affordable", "budget"),
+        ("responsive", "responsive", "scope"),
+        ("eventually", "eventually", "timeline"),
+        ("hopefully", "hopefully", "scope"),
+        ("intuitive", "intuitive", "design"),
+        ("probably", "probably", "scope"),
+        ("flexible", "flexible", "timeline"),
+        ("seamless", "seamless", "scope"),
+        ("scalable", "scalable", "scope"),
+        ("standard", "standard", "scope"),
+        ("quickly", "quickly", "timeline"),
+        ("minimal", "minimal", "design"),
+        ("premium", "premium", "design"),
+        ("modern", "modern", "design"),
+        ("simple", "simple", "scope"),
+        ("clean", "clean", "design"),
+        ("cheap", "cheap", "budget"),
+        ("maybe", "maybe", "scope"),
+        ("basic", "basic", "scope"),
+        ("asap", "asap", "timeline"),
+        ("nice", "nice", "design"),
+        ("fast", "fast", "scope"),
+        ("soon", "soon", "timeline"),
+        ("etc.", "etc.", "scope"),
+        ("etc", "etc.", "scope"),
+        ("tbd", "tbd", "timeline"),
     ];
 
     let mut i = 0usize;
@@ -542,9 +716,27 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
             continue;
         }
 
+        if let Some(end_idx) = match_around_number(&chars, i) {
+            let byte_start = chars[i].byte_start;
+            let byte_end = chars[end_idx - 1].byte_end;
+            let utf16_start = chars[i].utf16_start;
+            let utf16_end = chars[end_idx - 1].utf16_end;
+
+            matches.push(VagueTermMatch {
+                term: original_text[byte_start..byte_end].to_string(),
+                normalized_term: "around N".to_string(),
+                category: "budget".to_string(),
+                span: [utf16_start, utf16_end],
+                prompt: vague_prompt("budget", "around N").to_string(),
+            });
+            occupied_until_char_idx = end_idx;
+            i = end_idx;
+            continue;
+        }
+
         let mut matched_here = false;
 
-        for (pat, canonical) in patterns {
+        for (pat, canonical, category) in patterns {
             if let Some(end_idx) = match_literal_at(&chars, i, pat) {
                 let end_boundary = if *pat == "etc." {
                     end_idx == chars.len() || !chars[end_idx].ch.is_alphanumeric()
@@ -561,8 +753,9 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
                     matches.push(VagueTermMatch {
                         term: original_text[byte_start..byte_end].to_string(),
                         normalized_term: (*canonical).to_string(),
+                        category: (*category).to_string(),
                         span: [utf16_start, utf16_end],
-                        prompt: vague_prompt(canonical).to_string(),
+                        prompt: vague_prompt(category, canonical).to_string(),
                     });
                     occupied_until_char_idx = end_idx;
                     i = end_idx;
@@ -576,7 +769,6 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
             continue;
         }
 
-        // Detect "like X" comparisons while avoiding "I would like a..." / "I'd like to..."
         if let Some(after_like) = match_literal_at(&chars, i, "like") {
             let end_boundary = after_like == chars.len() || !is_word_char(chars[after_like].ch);
             if end_boundary {
@@ -593,23 +785,64 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
                     {
                         target_end += 1;
                     }
-                    // Trim trailing period from sentence end
                     while target_end > ws && chars[target_end - 1].ch == '.' {
                         target_end -= 1;
                     }
 
                     if target_end > ws {
-                        let target_slice = &original_text[chars[ws].byte_start..chars[target_end - 1].byte_end];
+                        let target_slice =
+                            &original_text[chars[ws].byte_start..chars[target_end - 1].byte_end];
                         let target_lower = target_slice.to_lowercase();
                         let prev_word = prev_word_lower(&chars, i);
 
                         let modal_prev = matches!(
                             prev_word.as_deref(),
-                            Some("would" | "i'd" | "we'd" | "they'd" | "you'd" | "'d" | "will" | "may" | "might" | "could" | "to" | "don't" | "do")
+                            Some(
+                                "would"
+                                    | "i'd"
+                                    | "we'd"
+                                    | "they'd"
+                                    | "you'd"
+                                    | "'d"
+                                    | "will"
+                                    | "may"
+                                    | "might"
+                                    | "could"
+                                    | "to"
+                                    | "don't"
+                                    | "do"
+                            )
                         );
                         let comparison_prev = matches!(
                             prev_word.as_deref(),
-                            Some("look" | "looks" | "looking" | "feel" | "feels" | "feeling" | "something" | "anything" | "similar" | "just" | "site" | "sites" | "website" | "app" | "apps" | "page" | "pages" | "design" | "style" | "interface" | "ui" | "platform" | "tool" | "tools" | "dashboard" | "portal")
+                            Some(
+                                "look"
+                                    | "looks"
+                                    | "looking"
+                                    | "feel"
+                                    | "feels"
+                                    | "feeling"
+                                    | "something"
+                                    | "anything"
+                                    | "similar"
+                                    | "just"
+                                    | "site"
+                                    | "sites"
+                                    | "website"
+                                    | "app"
+                                    | "apps"
+                                    | "page"
+                                    | "pages"
+                                    | "design"
+                                    | "style"
+                                    | "interface"
+                                    | "ui"
+                                    | "platform"
+                                    | "tool"
+                                    | "tools"
+                                    | "dashboard"
+                                    | "portal"
+                            )
                         );
                         let starts_upper = chars[ws].ch.is_ascii_uppercase();
                         let non_infinitive = !matches!(
@@ -620,8 +853,6 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
                         if (!modal_prev && (starts_upper || comparison_prev || non_infinitive))
                             || (comparison_prev && !matches!(target_lower.as_str(), "to"))
                         {
-                            // Include optional second TitleCase word (e.g. "like Google Docs", "like Blue Bottle"),
-                            // but do not swallow all-caps keywords like "ASAP".
                             let mut final_end = target_end;
                             let mut ws2 = target_end;
                             while ws2 < chars.len() && (chars[ws2].ch == ' ' || chars[ws2].ch == '\t') {
@@ -634,14 +865,19 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
                             {
                                 let mut second_end = ws2;
                                 while second_end < chars.len()
-                                    && (chars[second_end].ch.is_alphanumeric() || chars[second_end].ch == '-')
+                                    && (chars[second_end].ch.is_alphanumeric()
+                                        || chars[second_end].ch == '-')
                                 {
                                     second_end += 1;
                                 }
-                                let second_slice = original_text[chars[ws2].byte_start..chars[second_end - 1].byte_end]
+                                let second_slice = original_text
+                                    [chars[ws2].byte_start..chars[second_end - 1].byte_end]
                                     .to_lowercase();
                                 if second_end > ws2
-                                    && !matches!(second_slice.as_str(), "asap" | "soon" | "quickly" | "fast")
+                                    && !matches!(
+                                        second_slice.as_str(),
+                                        "asap" | "soon" | "quickly" | "fast" | "maybe" | "tbd"
+                                    )
                                 {
                                     final_end = second_end;
                                 }
@@ -655,8 +891,9 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
                             matches.push(VagueTermMatch {
                                 term: original_text[byte_start..byte_end].to_string(),
                                 normalized_term: "like X".to_string(),
+                                category: "reference".to_string(),
                                 span: [utf16_start, utf16_end],
-                                prompt: vague_prompt("like X").to_string(),
+                                prompt: vague_prompt("reference", "like X").to_string(),
                             });
                             occupied_until_char_idx = final_end;
                             i = final_end;
@@ -677,12 +914,93 @@ pub fn scan_vague_terms_internal(original_text: &str) -> VagueScanOutput {
     }
 }
 
+fn is_tbc_value(val: &str) -> bool {
+    let normalized = val.trim().to_lowercase();
+    normalized.is_empty()
+        || normalized == "to be confirmed"
+        || normalized == "tbd"
+        || normalized == "tbc"
+}
+
+pub fn compute_readiness_internal(
+    verified_json: &str,
+    brief_json: &str,
+) -> Result<ReadinessOutput, String> {
+    let parsed_reqs: VerifiedInput = serde_json::from_str(verified_json)
+        .map_err(|e| format!("Invalid verified requirements JSON: {e}"))?;
+    let brief: BriefInput =
+        serde_json::from_str(brief_json).map_err(|e| format!("Invalid brief JSON: {e}"))?;
+
+    let reqs = match parsed_reqs {
+        VerifiedInput::Wrapped { requirements } => requirements,
+        VerifiedInput::List(requirements) => requirements,
+    };
+
+    let confirmed = reqs
+        .iter()
+        .filter(|r| r.status == RequirementStatus::Confirmed)
+        .count();
+    let unclear = reqs
+        .iter()
+        .filter(|r| r.status == RequirementStatus::Unclear)
+        .count();
+    let missing = reqs
+        .iter()
+        .filter(|r| r.status == RequirementStatus::Missing)
+        .count();
+    let downgraded = reqs.iter().filter(|r| r.downgraded_by_guardrail).count();
+
+    let deliverables_resolved = brief
+        .deliverables
+        .iter()
+        .any(|d| !is_tbc_value(d.as_text()));
+
+    let single_fields = [
+        &brief.goal,
+        &brief.target_users,
+        &brief.scope,
+        &brief.timeline,
+        &brief.content_ownership,
+        &brief.acceptance_criteria,
+    ];
+
+    let mut tbc_fields = single_fields.iter().filter(|f| is_tbc_value(f)).count();
+    if !deliverables_resolved {
+        tbc_fields += 1;
+    }
+
+    let total_fields = 7usize;
+    let resolved_fields = total_fields.saturating_sub(tbc_fields);
+    let brief_ratio = resolved_fields as f64 / total_fields as f64;
+
+    let total_reqs = reqs.len();
+    let raw_score = if total_reqs == 0 {
+        brief_ratio * 100.0
+    } else {
+        let req_points = (confirmed as f64 * 1.0 + unclear as f64 * 0.35) / total_reqs as f64;
+        let penalty = downgraded as f64 * 4.0;
+        (brief_ratio * 60.0 + req_points * 40.0 - penalty).clamp(0.0, 100.0)
+    };
+
+    let score = raw_score.round().clamp(0.0, 100.0) as u8;
+    let blocking_unknowns = missing + unclear + tbc_fields;
+
+    Ok(ReadinessOutput {
+        score,
+        confirmed,
+        unclear,
+        missing,
+        downgraded,
+        tbc_fields,
+        blocking_unknowns,
+    })
+}
+
 #[wasm_bindgen]
 pub fn verify_extraction(original_text: &str, draft_json: &str) -> String {
     match verify_extraction_internal(original_text, draft_json) {
-        Ok(out) => serde_json::to_string(&out).unwrap_or_else(|e| {
-            format!("{{\"error\":\"Serialization failed: {}\"}}", e)
-        }),
+        Ok(out) => serde_json::to_string(&out)
+            .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e)),
         Err(err) => serde_json::json!({ "error": err }).to_string(),
     }
 }
@@ -690,9 +1008,17 @@ pub fn verify_extraction(original_text: &str, draft_json: &str) -> String {
 #[wasm_bindgen]
 pub fn scan_vague_terms(original_text: &str) -> String {
     let out = scan_vague_terms_internal(original_text);
-    serde_json::to_string(&out).unwrap_or_else(|e| {
-        format!("{{\"error\":\"Serialization failed: {}\"}}", e)
-    })
+    serde_json::to_string(&out)
+        .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
+}
+
+#[wasm_bindgen]
+pub fn compute_readiness(verified_json: &str, brief_json: &str) -> String {
+    match compute_readiness_internal(verified_json, brief_json) {
+        Ok(out) => serde_json::to_string(&out)
+            .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e)),
+        Err(err) => serde_json::json!({ "error": err }).to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -731,11 +1057,50 @@ mod tests {
         assert_eq!(res.summary.confirmed_count, 2);
         assert_eq!(res.summary.verified_quote_count, 2);
         assert_eq!(res.summary.downgraded_count, 0);
+        assert_eq!(res.requirements[0].match_score, 1.0);
+        assert_eq!(res.requirements[0].original_status, RequirementStatus::Confirmed);
 
         let span0 = res.requirements[0].span.unwrap();
         let span1 = res.requirements[1].span.unwrap();
         assert_eq!(slice_utf16(source, span0), "booking calendar");
         assert_eq!(slice_utf16(source, span1), "Stripe checkout");
+    }
+
+    #[test]
+    fn smart_quote_and_em_dash_normalization() {
+        let source = "Client wrote: “Build a mobile—ready dashboard” with ‘CSV export’.";
+        let draft = serde_json::json!({
+            "requirements": [
+                {
+                    "title": "Mobile-ready dashboard",
+                    "category": "Dashboard",
+                    "status": "Confirmed",
+                    "quote": "\"Build a mobile-ready dashboard\"",
+                    "note": "Smart quotes and em-dash normalized."
+                },
+                {
+                    "title": "CSV export",
+                    "category": "Export",
+                    "status": "Confirmed",
+                    "quote": "'CSV export'",
+                    "note": "Single curly quotes normalized."
+                }
+            ]
+        })
+        .to_string();
+
+        let res = verify_extraction_internal(source, &draft).unwrap();
+        assert_eq!(res.summary.confirmed_count, 2);
+        assert!(res.requirements[0].quote_verified);
+        assert!(res.requirements[1].quote_verified);
+        assert_eq!(
+            slice_utf16(source, res.requirements[0].span.unwrap()),
+            "Build a mobile—ready dashboard"
+        );
+        assert_eq!(
+            slice_utf16(source, res.requirements[1].span.unwrap()),
+            "CSV export"
+        );
     }
 
     #[test]
@@ -758,71 +1123,302 @@ mod tests {
         assert_eq!(res.requirements[0].status, RequirementStatus::Confirmed);
         assert!(res.requirements[0].quote_verified);
         assert!(!res.requirements[0].downgraded_by_guardrail);
-
-        let span = res.requirements[0].span.unwrap();
-        assert_eq!(slice_utf16(source, span), "WE NEED   A   CONTACT FORM");
+        assert_eq!(res.requirements[0].match_score, 1.0);
+        assert_eq!(
+            slice_utf16(source, res.requirements[0].span.unwrap()),
+            "WE NEED   A   CONTACT FORM"
+        );
     }
 
     #[test]
-    fn hallucinated_quote_auto_downgrade() {
-        let source = "We want a landing page with a dashboard for tracking orders.";
+    fn paraphrase_downgrade_to_unclear_above_threshold() {
+        let source = "We want a web portal with an order tracking dashboard and invoice downloads.";
         let draft = serde_json::json!({
             "requirements": [
                 {
-                    "title": "Order analytics dashboard",
-                    "category": "Core Features",
+                    "title": "Order tracking dashboard",
+                    "category": "Dashboard",
                     "status": "Confirmed",
-                    "quote": "dashboard with real-time export",
-                    "note": "Partially inferred."
-                },
-                {
-                    "title": "Two-factor authentication",
-                    "category": "Security",
-                    "status": "Confirmed",
-                    "quote": "mandatory HIPAA biometric SSO login",
-                    "note": "Completely assumed by AI."
+                    "quote": "order tracking dashboard module",
+                    "note": "Paraphrased with 3/4 = 75% token overlap."
                 }
             ]
         })
         .to_string();
 
         let res = verify_extraction_internal(source, &draft).unwrap();
-        assert_eq!(res.summary.confirmed_count, 0);
-        assert_eq!(res.summary.downgraded_count, 2);
-
-        // Partial word overlap ("dashboard") -> Unclear
-        assert_eq!(res.requirements[0].status, RequirementStatus::Unclear);
-        assert!(res.requirements[0].downgraded_by_guardrail);
-        assert!(!res.requirements[0].quote_verified);
-        assert!(res.requirements[0].guardrail_reason.is_some());
-
-        // Zero overlap -> Missing
-        assert_eq!(res.requirements[1].status, RequirementStatus::Missing);
-        assert!(res.requirements[1].downgraded_by_guardrail);
-        assert!(!res.requirements[1].quote_verified);
-        assert!(res.requirements[1].guardrail_reason.is_some());
+        let req = &res.requirements[0];
+        assert_eq!(req.original_status, RequirementStatus::Confirmed);
+        assert_eq!(req.status, RequirementStatus::Unclear);
+        assert!(req.downgraded_by_guardrail);
+        assert!(!req.quote_verified);
+        assert!(req.match_score >= 0.55);
+        assert!(req
+            .guardrail_reason
+            .as_deref()
+            .unwrap()
+            .contains("Paraphrased wording"));
     }
 
     #[test]
-    fn vague_term_span_detection() {
-        let source = "I'd like a modern, clean, user-friendly site like Airbnb ASAP, plus breakfast menu, responsive layout, etc.";
+    fn hallucination_downgrade_to_missing_below_threshold() {
+        let source = "We want a landing page with a contact form.";
+        let draft = serde_json::json!({
+            "requirements": [
+                {
+                    "title": "HIPAA Biometric SSO",
+                    "category": "Security",
+                    "status": "Confirmed",
+                    "quote": "mandatory HIPAA biometric SSO audit trail",
+                    "note": "Completely hallucinated."
+                },
+                {
+                    "title": "Analytics & billing",
+                    "category": "Billing",
+                    "status": "Confirmed",
+                    "quote": "landing subscription invoice ledger gateway",
+                    "note": "1/5 = 20% overlap -> below 0.55."
+                }
+            ]
+        })
+        .to_string();
+
+        let res = verify_extraction_internal(source, &draft).unwrap();
+        assert_eq!(res.summary.downgraded_count, 2);
+
+        for req in &res.requirements {
+            assert_eq!(req.original_status, RequirementStatus::Confirmed);
+            assert_eq!(req.status, RequirementStatus::Missing);
+            assert!(req.downgraded_by_guardrail);
+            assert!(req.match_score < 0.55);
+            assert!(req
+                .guardrail_reason
+                .as_deref()
+                .unwrap()
+                .contains("Unverified claim"));
+        }
+    }
+
+    #[test]
+    fn empty_quote_confirmed_downgrades_to_missing() {
+        let source = "Need a landing page.";
+        let draft = serde_json::json!({
+            "requirements": [
+                {
+                    "title": "CRM sync",
+                    "category": "Integrations",
+                    "status": "Confirmed",
+                    "quote": "   ",
+                    "note": "No quote."
+                }
+            ]
+        })
+        .to_string();
+
+        let res = verify_extraction_internal(source, &draft).unwrap();
+        assert_eq!(res.requirements[0].status, RequirementStatus::Missing);
+        assert_eq!(res.requirements[0].match_score, 0.0);
+        assert!(res.requirements[0].downgraded_by_guardrail);
+    }
+
+    #[test]
+    fn vague_terms_expanded_categories_and_prompts() {
+        let source = "We probably want a minimal, intuitive, seamless, scalable portal—budget-friendly or cheap, maybe around ₹50,000, launch eventually or TBD, similar to Stripe.";
         let out = scan_vague_terms_internal(source);
 
-        let detected: Vec<&str> = out.terms.iter().map(|t| t.normalized_term.as_str()).collect();
-        assert!(detected.contains(&"modern"));
-        assert!(detected.contains(&"clean"));
-        assert!(detected.contains(&"user-friendly"));
-        assert!(detected.contains(&"like X"));
-        assert!(detected.contains(&"asap"));
-        assert!(detected.contains(&"responsive"));
-        assert!(detected.contains(&"etc."));
+        let norms: Vec<&str> = out
+            .terms
+            .iter()
+            .map(|t| t.normalized_term.as_str())
+            .collect();
 
-        // Should NOT match "fast" inside "breakfast"
-        assert!(!detected.contains(&"fast"));
+        for expected in [
+            "probably",
+            "minimal",
+            "intuitive",
+            "seamless",
+            "scalable",
+            "budget-friendly",
+            "cheap",
+            "maybe",
+            "around N",
+            "eventually",
+            "tbd",
+            "similar to",
+        ] {
+            assert!(
+                norms.contains(&expected),
+                "Missing expected vague term: {expected} in {norms:?}"
+            );
+        }
 
-        // Verify every span slices back accurately
+        for item in &out.terms {
+            assert!(!item.prompt.is_empty());
+            assert!(!item.category.is_empty());
+            assert_eq!(slice_utf16(source, item.span), item.term);
+        }
+    }
+
+    #[test]
+    fn vague_terms_word_boundary_no_false_positives() {
+        let source = "Our monsoon sale campaign needs a breakfast menu, basically standardized templates, and faster loading.";
+        let out = scan_vague_terms_internal(source);
+
+        let norms: Vec<&str> = out
+            .terms
+            .iter()
+            .map(|t| t.normalized_term.as_str())
+            .collect();
+
+        assert!(!norms.contains(&"soon"), "monsoon should not trigger soon");
+        assert!(!norms.contains(&"fast"), "breakfast/faster should not trigger fast");
+        assert!(!norms.contains(&"basic"), "basically should not trigger basic");
+        assert!(!norms.contains(&"standard"), "standardized should not trigger standard");
+    }
+
+    #[test]
+    fn vague_terms_multibyte_utf16_offsets() {
+        let source = "[12/29, 7:15 PM] Client 🚀: Need a modern site — around ₹75k, user-friendly & professional!";
+        let out = scan_vague_terms_internal(source);
+
+        let norms: Vec<&str> = out
+            .terms
+            .iter()
+            .map(|t| t.normalized_term.as_str())
+            .collect();
+        assert!(norms.contains(&"modern"));
+        assert!(norms.contains(&"around N"));
+        assert!(norms.contains(&"user-friendly"));
+        assert!(norms.contains(&"professional"));
+
         for item in &out.terms {
             assert_eq!(slice_utf16(source, item.span), item.term);
         }
+    }
+
+    #[test]
+    fn vague_terms_no_overlapping_spans() {
+        let source = "Make something like Airbnb ASAP, user-friendly, budget-friendly, and reasonable etc.";
+        let out = scan_vague_terms_internal(source);
+
+        for pair in out.terms.windows(2) {
+            assert!(
+                pair[0].span[1] <= pair[1].span[0],
+                "Overlapping spans detected: {:?} and {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+
+        let norms: Vec<&str> = out
+            .terms
+            .iter()
+            .map(|t| t.normalized_term.as_str())
+            .collect();
+        assert!(norms.contains(&"something like"));
+        assert!(norms.contains(&"asap"));
+        assert!(norms.contains(&"user-friendly"));
+        assert!(norms.contains(&"budget-friendly"));
+        assert!(norms.contains(&"reasonable"));
+        assert!(norms.contains(&"etc."));
+    }
+
+    #[test]
+    fn compute_readiness_all_tbc_and_missing_scores_low() {
+        let verified = serde_json::json!({
+            "requirements": [
+                { "status": "Missing", "downgraded_by_guardrail": true },
+                { "status": "Missing", "downgraded_by_guardrail": false }
+            ]
+        })
+        .to_string();
+
+        let brief = serde_json::json!({
+            "goal": "To be confirmed",
+            "target_users": "To be confirmed",
+            "scope": "To be confirmed",
+            "deliverables": ["To be confirmed"],
+            "timeline": "To be confirmed",
+            "content_ownership": "To be confirmed",
+            "acceptance_criteria": "To be confirmed"
+        })
+        .to_string();
+
+        let readiness = compute_readiness_internal(&verified, &brief).unwrap();
+        assert_eq!(readiness.score, 0);
+        assert_eq!(readiness.tbc_fields, 7);
+        assert_eq!(readiness.missing, 2);
+        assert_eq!(readiness.downgraded, 1);
+        assert_eq!(readiness.blocking_unknowns, 9);
+    }
+
+    #[test]
+    fn compute_readiness_fully_confirmed_and_resolved_scores_100() {
+        let verified = serde_json::json!({
+            "requirements": [
+                { "status": "Confirmed", "downgraded_by_guardrail": false },
+                { "status": "Confirmed", "downgraded_by_guardrail": false }
+            ]
+        })
+        .to_string();
+
+        let brief = serde_json::json!({
+            "goal": "Launch dental clinic booking portal",
+            "target_users": "Patients and clinic receptionists",
+            "scope": "Appointment calendar and contact form",
+            "deliverables": [
+                { "text": "Booking flow", "checked": true }
+            ],
+            "timeline": "4 weeks (launch Nov 1)",
+            "content_ownership": "Client supplies clinic photos and bio copy",
+            "acceptance_criteria": "Lighthouse mobile score >= 90 and booking email verified"
+        })
+        .to_string();
+
+        let readiness = compute_readiness_internal(&verified, &brief).unwrap();
+        assert_eq!(readiness.score, 100);
+        assert_eq!(readiness.confirmed, 2);
+        assert_eq!(readiness.tbc_fields, 0);
+        assert_eq!(readiness.blocking_unknowns, 0);
+    }
+
+    #[test]
+    fn compute_readiness_improves_as_tbc_fields_are_resolved() {
+        let verified = serde_json::json!({
+            "requirements": [
+                { "status": "Confirmed", "downgraded_by_guardrail": false },
+                { "status": "Unclear", "downgraded_by_guardrail": false }
+            ]
+        })
+        .to_string();
+
+        let partial_brief = serde_json::json!({
+            "goal": "Build invoice SaaS",
+            "target_users": "To be confirmed",
+            "scope": "Stripe billing",
+            "deliverables": ["Stripe checkout"],
+            "timeline": "To be confirmed",
+            "content_ownership": "To be confirmed",
+            "acceptance_criteria": "To be confirmed"
+        })
+        .to_string();
+
+        let fuller_brief = serde_json::json!({
+            "goal": "Build invoice SaaS",
+            "target_users": "Freelance designers",
+            "scope": "Stripe billing",
+            "deliverables": ["Stripe checkout"],
+            "timeline": "6 weeks",
+            "content_ownership": "Client supplies onboarding copy",
+            "acceptance_criteria": "End-to-end Stripe test mode checkout passes"
+        })
+        .to_string();
+
+        let before = compute_readiness_internal(&verified, &partial_brief).unwrap();
+        let after = compute_readiness_internal(&verified, &fuller_brief).unwrap();
+
+        assert!(after.score > before.score);
+        assert_eq!(before.tbc_fields, 4);
+        assert_eq!(after.tbc_fields, 0);
     }
 }

@@ -1,5 +1,7 @@
 import type {
   AnalyzeDraftResponse,
+  EditableBrief,
+  ReadinessOutput,
   VagueScanOutput,
   VerificationOutput,
   WasmVerificationResult,
@@ -9,6 +11,7 @@ interface VerbaWasmModule {
   default: (input?: RequestInfo | URL | BufferSource) => Promise<unknown>;
   verify_extraction: (originalText: string, draftJson: string) => string;
   scan_vague_terms: (originalText: string) => string;
+  compute_readiness: (verifiedJson: string, briefJson: string) => string;
 }
 
 let wasmModulePromise: Promise<VerbaWasmModule> | null = null;
@@ -50,6 +53,14 @@ async function loadVerbaWasm(): Promise<VerbaWasmModule> {
   return wasmModulePromise;
 }
 
+function parseWasmJson<T>(raw: string): T {
+  const parsed = JSON.parse(raw) as T & { error?: string };
+  if (parsed && typeof parsed === "object" && "error" in parsed && parsed.error) {
+    throw new Error(parsed.error);
+  }
+  return parsed;
+}
+
 export async function runWasmVerification(
   originalText: string,
   draft: AnalyzeDraftResponse
@@ -62,26 +73,33 @@ export async function runWasmVerification(
     JSON.stringify({ requirements: draft.requirements })
   );
   const vagueRaw = mod.scan_vague_terms(originalText);
+  const readinessRaw = mod.compute_readiness(
+    verifiedRaw,
+    JSON.stringify(draft.brief)
+  );
 
   const executionMs = Number((performance.now() - start).toFixed(2));
 
-  const verification = JSON.parse(verifiedRaw) as VerificationOutput & {
-    error?: string;
-  };
-  if (verification.error) {
-    throw new Error(verification.error);
-  }
-
-  const vagueScan = JSON.parse(vagueRaw) as VagueScanOutput & {
-    error?: string;
-  };
-  if (vagueScan.error) {
-    throw new Error(vagueScan.error);
-  }
+  const verification = parseWasmJson<VerificationOutput>(verifiedRaw);
+  const vagueScan = parseWasmJson<VagueScanOutput>(vagueRaw);
+  const readiness = parseWasmJson<ReadinessOutput>(readinessRaw);
 
   return {
     verification,
     vagueScan,
+    readiness,
     executionMs,
   };
+}
+
+export async function computeLiveReadiness(
+  verification: VerificationOutput,
+  brief: EditableBrief
+): Promise<ReadinessOutput> {
+  const mod = await loadVerbaWasm();
+  const raw = mod.compute_readiness(
+    JSON.stringify(verification),
+    JSON.stringify(brief)
+  );
+  return parseWasmJson<ReadinessOutput>(raw);
 }

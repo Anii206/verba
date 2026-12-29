@@ -1,6 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export function compute_readiness(verified_json: string, brief_json: string): string;
+
 export function scan_vague_terms(original_text: string): string;
 
 export function verify_extraction(original_text: string, draft_json: string): string;
@@ -9,6 +11,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly compute_readiness: (a: number, b: number, c: number, d: number) => [number, number];
     readonly scan_vague_terms: (a: number, b: number) => [number, number];
     readonly verify_extraction: (a: number, b: number, c: number, d: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;

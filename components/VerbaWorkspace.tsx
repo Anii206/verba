@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -26,15 +26,17 @@ import {
   formatQuestionsPlainText,
 } from "@/lib/exporters";
 import { SAMPLE_REQUESTS } from "@/lib/samples";
-import type {
-  AnalyzeApiResponse,
-  ClientQuestion,
-  EditableBrief,
-  VagueTermMatch,
-  VerifiedRequirement,
-  WasmVerificationResult,
+import {
+  MAX_INPUT_CHARS,
+  type AnalyzeApiResponse,
+  type ClientQuestion,
+  type EditableBrief,
+  type ReadinessOutput,
+  type VagueTermMatch,
+  type VerifiedRequirement,
+  type WasmVerificationResult,
 } from "@/lib/schemas";
-import { runWasmVerification } from "@/lib/wasm-loader";
+import { computeLiveReadiness, runWasmVerification } from "@/lib/wasm-loader";
 
 type MobileTab = "source" | "brief" | "questions";
 
@@ -84,9 +86,12 @@ export function VerbaWorkspace() {
 
   const [apiMeta, setApiMeta] = useState<Pick<
     AnalyzeApiResponse,
-    "mode" | "model" | "fallbackReason"
+    "mode" | "model" | "fallback_reason"
   > | null>(null);
   const [wasmResult, setWasmResult] = useState<WasmVerificationResult | null>(
+    null
+  );
+  const [liveReadiness, setLiveReadiness] = useState<ReadinessOutput | null>(
     null
   );
   const [editableBrief, setEditableBrief] = useState<EditableBrief | null>(
@@ -101,9 +106,28 @@ export function VerbaWorkspace() {
     "plain" | "markdown" | null
   >(null);
 
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const hasResult = Boolean(
     wasmResult && editableBrief && apiMeta && analyzedText
   );
+
+  useEffect(() => {
+    if (!wasmResult || !editableBrief) return;
+    let cancelled = false;
+    computeLiveReadiness(wasmResult.verification, editableBrief)
+      .then((next) => {
+        if (!cancelled) {
+          setLiveReadiness(next);
+        }
+      })
+      .catch(() => {
+        // Keep last computed readiness if WASM call fails unexpectedly
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wasmResult, editableBrief]);
 
   const handleAnalyze = async (overrideText?: string) => {
     const raw = (overrideText ?? inputText).trim();
@@ -111,10 +135,20 @@ export function VerbaWorkspace() {
       setErrorMsg("Please paste a client message of at least 5 characters.");
       return;
     }
+    if (raw.length > MAX_INPUT_CHARS) {
+      setErrorMsg(
+        `Client message exceeds the ${MAX_INPUT_CHARS.toLocaleString()}-character limit.`
+      );
+      return;
+    }
 
     if (overrideText !== undefined) {
       setInputText(overrideText);
     }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     setIsAnalyzing(true);
     setErrorMsg(null);
@@ -125,44 +159,61 @@ export function VerbaWorkspace() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: raw }),
+        signal: controller.signal,
       });
 
       const payload = (await response.json()) as AnalyzeApiResponse & {
         error?: string;
       };
+      if (controller.signal.aborted) return;
+
       if (!response.ok || payload.error) {
         throw new Error(payload.error || "Failed to analyze client request.");
       }
 
       const verified = await runWasmVerification(raw, payload.draft);
+      if (controller.signal.aborted) return;
 
       setAnalyzedText(raw);
       setApiMeta({
         mode: payload.mode,
         model: payload.model,
-        fallbackReason: payload.fallbackReason,
+        fallback_reason: payload.fallback_reason,
       });
       setWasmResult(verified);
+      setLiveReadiness(verified.readiness);
       setEditableBrief(toEditableBrief(payload.draft));
       setQuestions(payload.draft.client_questions);
       setMobileTab("brief");
       setIsComposerExpanded(false);
     } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
       setErrorMsg(
         err instanceof Error
           ? err.message
           : "Unexpected error during analysis."
       );
     } finally {
-      setIsAnalyzing(false);
+      if (abortControllerRef.current === controller) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
   const handleClear = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsAnalyzing(false);
     setInputText("");
     setAnalyzedText("");
     setApiMeta(null);
     setWasmResult(null);
+    setLiveReadiness(null);
     setEditableBrief(null);
     setQuestions([]);
     setActiveHighlight(null);
@@ -276,11 +327,17 @@ export function VerbaWorkspace() {
             <textarea
               id="client-message-input"
               rows={4}
+              maxLength={MAX_INPUT_CHARS}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Paste a WhatsApp message, email, or messy project note here..."
               className="w-full rounded-lg border border-[#DFD3C0] bg-[#F6F1E9]/50 p-3 text-[15px] leading-relaxed text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
             />
+
+            <div className="mt-1 flex justify-end font-mono-telemetry text-[11px] text-[#62564E]">
+              {inputText.length.toLocaleString()} /{" "}
+              {MAX_INPUT_CHARS.toLocaleString()} chars
+            </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -339,8 +396,9 @@ export function VerbaWorkspace() {
             <GuardrailBar
               mode={apiMeta.mode}
               model={apiMeta.model}
-              fallbackReason={apiMeta.fallbackReason}
+              fallbackReason={apiMeta.fallback_reason}
               wasmResult={wasmResult}
+              readiness={liveReadiness ?? wasmResult.readiness}
             />
 
             {/* Mobile-only clean tabs (no overlapping congested panels) */}
@@ -474,7 +532,7 @@ export function VerbaWorkspace() {
                                 {req.downgraded_by_guardrail && (
                                   <span className="inline-flex items-center gap-1 rounded-full border border-[#7E1D2A]/40 bg-[#5B1A24] px-2.5 py-0.5 text-[11px] font-semibold text-[#FFFDF9]">
                                     <ShieldAlert className="h-3 w-3" />
-                                    Downgraded by Rust
+                                    Downgraded from {req.original_status}
                                   </span>
                                 )}
                                 <span
