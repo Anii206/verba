@@ -190,7 +190,7 @@ export function VerbaWorkspace() {
       setAnalyzedText(raw);
       setApiMeta({
         mode: payload.mode,
-        model: payload.model,
+        model: payload.model_used ?? payload.model,
         fallback_reason: payload.fallback_reason,
       });
       setWasmResult(verified);

@@ -70,6 +70,7 @@ export type FallbackReason =
 export interface AnalyzeApiResponse {
   mode: "ai" | "fallback";
   model: string;
+  model_used?: string;
   fallback_reason?: FallbackReason;
   draft: AnalyzeDraftResponse;
 }
