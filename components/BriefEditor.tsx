@@ -7,8 +7,10 @@ import {
   Check,
   CheckSquare,
   Copy,
+  Download,
   Eye,
   HelpCircle,
+  Lock,
   Mail,
   MessageSquare,
   FileCode2,
@@ -29,6 +31,7 @@ import type {
   EditableQuestion,
   QuestionTier,
   ReadinessOutput,
+  SnapshotIntegrityState,
   VerificationSummary,
 } from "@/lib/schemas";
 
@@ -41,6 +44,10 @@ interface BriefEditorProps {
   verificationSummary: VerificationSummary;
   revisionLabel?: string;
   readOnly?: boolean;
+  sealInfo?: SnapshotIntegrityState | null;
+  isSavingSnapshot?: boolean;
+  onSaveSnapshot?: () => void;
+  onComputeSealForPrint?: () => Promise<SnapshotIntegrityState | null>;
   onChange: (next: EditableBrief) => void;
 }
 
@@ -50,6 +57,7 @@ interface ClientQuestionsPanelProps {
   readiness: ReadinessOutput;
   verificationSummary: VerificationSummary;
   revisionLabel?: string;
+  sealCode?: string;
   readOnly?: boolean;
   onChange: (next: EditableQuestion[]) => void;
 }
@@ -61,6 +69,7 @@ interface PrintBriefSheetProps {
   readiness: ReadinessOutput;
   verificationSummary: VerificationSummary;
   revisionLabel?: string;
+  sealInfo?: SnapshotIntegrityState | null;
 }
 
 const SINGLE_FIELDS: Array<{
@@ -99,6 +108,10 @@ export function BriefEditor({
   verificationSummary,
   revisionLabel,
   readOnly = false,
+  sealInfo = null,
+  isSavingSnapshot = false,
+  onSaveSnapshot,
+  onComputeSealForPrint,
   onChange,
 }: BriefEditorProps) {
   const [newDeliverable, setNewDeliverable] = useState("");
@@ -108,6 +121,7 @@ export function BriefEditor({
   const [copiedChannel, setCopiedChannel] = useState<ExportChannel | null>(
     null
   );
+  const [copiedSeal, setCopiedSeal] = useState(false);
 
   // Close export preview on Escape
   useEffect(() => {
@@ -120,6 +134,9 @@ export function BriefEditor({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isPreviewOpen]);
+
+  const activeSealCode =
+    sealInfo && sealInfo.status !== "tampered" ? sealInfo.sealCode : undefined;
 
   const exportPayloads = useMemo(
     () => ({
@@ -136,10 +153,18 @@ export function BriefEditor({
         questions,
         readiness,
         verificationSummary,
-        { omitAnswered, revisionLabel }
+        { omitAnswered, revisionLabel, sealCode: activeSealCode }
       ),
     }),
-    [brief, questions, readiness, verificationSummary, omitAnswered, revisionLabel]
+    [
+      brief,
+      questions,
+      readiness,
+      verificationSummary,
+      omitAnswered,
+      revisionLabel,
+      activeSealCode,
+    ]
   );
 
   const handleFieldChange = (
@@ -213,6 +238,22 @@ export function BriefEditor({
     }, 1800);
   };
 
+  const handleCopySealHash = async () => {
+    if (!sealInfo) return;
+    await navigator.clipboard.writeText(sealInfo.computedSha256);
+    setCopiedSeal(true);
+    window.setTimeout(() => setCopiedSeal(false), 1800);
+  };
+
+  const handlePrint = async () => {
+    if (!sealInfo && onComputeSealForPrint) {
+      await onComputeSealForPrint();
+      window.setTimeout(() => window.print(), 60);
+      return;
+    }
+    window.print();
+  };
+
   return (
     <section
       aria-label="Editable Verified Brief"
@@ -231,6 +272,34 @@ export function BriefEditor({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {sealInfo && sealInfo.status !== "tampered" && (
+              <button
+                type="button"
+                onClick={handleCopySealHash}
+                title={`Click to copy SHA-256: ${sealInfo.computedSha256}`}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2.5 py-1.5 font-mono-telemetry text-[11px] font-semibold text-[#184B2E] transition hover:border-[#1F5E3B]"
+              >
+                {copiedSeal ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Lock className="h-3 w-3" />
+                )}
+                {copiedSeal ? "Copied" : sealInfo.sealCode}
+              </button>
+            )}
+
+            {onSaveSnapshot && (
+              <button
+                type="button"
+                disabled={isSavingSnapshot}
+                onClick={onSaveSnapshot}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Download className="h-3.5 w-3.5 text-[#5B1A24]" />
+                {isSavingSnapshot ? "Sealing..." : "Save .verba.json"}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsPreviewOpen((prev) => !prev)}
@@ -246,7 +315,7 @@ export function BriefEditor({
 
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
             >
               <Printer className="h-3.5 w-3.5 text-[#5B1A24]" />
@@ -530,6 +599,7 @@ export function ClientQuestionsPanel({
   readiness,
   verificationSummary,
   revisionLabel,
+  sealCode,
   readOnly = false,
   onChange,
 }: ClientQuestionsPanelProps) {
@@ -609,6 +679,7 @@ export function ClientQuestionsPanel({
         : formatMarkdownSpec(brief, questions, readiness, verificationSummary, {
             omitAnswered: true,
             revisionLabel,
+            sealCode,
           });
     await navigator.clipboard.writeText(payload);
     setCopiedChannel(channel);
@@ -827,6 +898,7 @@ export function PrintBriefSheet({
   readiness,
   verificationSummary,
   revisionLabel,
+  sealInfo = null,
 }: PrintBriefSheetProps) {
   const openQuestions = questions.filter((q) => !q.answered);
 
@@ -918,6 +990,21 @@ export function PrintBriefSheet({
           </ol>
         )}
       </section>
+
+      {sealInfo && (
+        <footer className="print-avoid-break mt-6 border-t border-[#CCCCCC] pt-3 text-[10px] text-[#444444]">
+          <div className="font-semibold text-[#3E1018]">
+            Integrity Seal: {sealInfo.sealCode} · Status:{" "}
+            {sealInfo.status === "tampered" ? "TAMPERED" : "VERIFIED"}
+          </div>
+          <div className="mt-0.5 font-mono-telemetry break-all">
+            SHA-256: {sealInfo.computedSha256}
+          </div>
+          <div className="mt-0.5">
+            Generated client-side via Verba Rust/WASM
+          </div>
+        </footer>
+      )}
     </article>
   );
 }

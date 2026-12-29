@@ -214,6 +214,26 @@ export interface RevisionSnapshot {
   diffFromPrev: RevisionDiffOutput | null;
 }
 
+export interface BriefSealOutput {
+  sha256: string;
+  seal_code: string;
+}
+
+export interface VerifySealOutput {
+  valid: boolean;
+  expected_sha256: string;
+  computed_sha256: string;
+  seal_code: string;
+}
+
+export interface SnapshotIntegrityState {
+  status: "sealed" | "verified" | "tampered";
+  sealCode: string;
+  expectedSha256: string;
+  computedSha256: string;
+  sealedAt?: string;
+}
+
 export interface WasmVerificationResult {
   verification: VerificationOutput;
   vagueScan: VagueScanOutput;

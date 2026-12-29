@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FolderOpen,
   Link2,
   Loader2,
+  Lock,
   MessageSquarePlus,
   PencilLine,
   RotateCcw,
@@ -36,15 +40,23 @@ import {
   type PreflightScanOutput,
   type ReadinessOutput,
   type RevisionSnapshot,
+  type SnapshotIntegrityState,
   type VagueTermMatch,
   type VerifiedRequirement,
   type WasmVerificationResult,
 } from "@/lib/schemas";
 import {
+  buildCanonicalPayloadJson,
+  createSealedSnapshotEnvelope,
+  parseAndVerifySnapshotFile,
+} from "@/lib/snapshot";
+import {
+  computeBriefSeal,
   computeLiveReadiness,
   runPreflightScan,
   runRevisionDiff,
   runWasmVerification,
+  scanVagueAndContradictions,
   warmUpVerbaWasm,
 } from "@/lib/wasm-loader";
 
@@ -142,8 +154,15 @@ export function VerbaWorkspace() {
     executionMs: number;
   } | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [snapshotIntegrity, setSnapshotIntegrity] =
+    useState<SnapshotIntegrityState | null>(null);
+  const [showTamperHashes, setShowTamperHashes] = useState(false);
+  const [isSavingSnapshot, setIsSavingSnapshot] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [statusAnnouncement, setStatusAnnouncement] = useState<string>("");
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
 
   const hasResult = Boolean(
@@ -332,6 +351,9 @@ export function VerbaWorkspace() {
       setQuestions(initialQuestions);
       setHasUserEdits(false);
       setConfirmDiscard(false);
+      setSnapshotIntegrity(null);
+      setShowTamperHashes(false);
+      setImportError(null);
       setIsReplyComposerOpen(false);
       setReplyText("");
       setReqFilter("All");
@@ -475,6 +497,9 @@ export function VerbaWorkspace() {
       setQuestions(nextQuestions);
       setHasUserEdits(false);
       setConfirmDiscard(false);
+      setSnapshotIntegrity(null);
+      setShowTamperHashes(false);
+      setImportError(null);
       setIsReplyComposerOpen(false);
       setReplyText("");
       setReplyPreflight(null);
@@ -555,8 +580,198 @@ export function VerbaWorkspace() {
     setIsAuditDrawerOpen(false);
     setHasUserEdits(false);
     setConfirmDiscard(false);
+    setSnapshotIntegrity(null);
+    setShowTamperHashes(false);
+    setImportError(null);
+    setStatusAnnouncement("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setErrorMsg(null);
     setIsComposerExpanded(true);
+  };
+
+  const markWorkspaceEdited = () => {
+    setHasUserEdits(true);
+    setSnapshotIntegrity((prev) =>
+      prev && prev.status !== "tampered" ? null : prev
+    );
+  };
+
+  const handleSaveSnapshot = async () => {
+    if (
+      isSavingSnapshot ||
+      !editableBrief ||
+      revisions.length === 0 ||
+      isViewingOlderRevision
+    ) {
+      return;
+    }
+
+    setIsSavingSnapshot(true);
+    setImportError(null);
+    try {
+      const { envelope, filename, seal } = await createSealedSnapshotEnvelope({
+        revisions,
+        activeRevisionIndex,
+        brief: editableBrief,
+        questions,
+      });
+
+      const blob = new Blob([JSON.stringify(envelope, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
+
+      setSnapshotIntegrity({
+        status: "sealed",
+        sealCode: seal.seal_code,
+        expectedSha256: seal.sha256,
+        computedSha256: seal.sha256,
+        sealedAt: envelope.sealed_at,
+      });
+      setShowTamperHashes(false);
+      setStatusAnnouncement(
+        `Saved sealed snapshot ${filename} with seal ${seal.seal_code}.`
+      );
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : "Failed to save snapshot."
+      );
+    } finally {
+      setIsSavingSnapshot(false);
+    }
+  };
+
+  const handleComputeSealForPrint =
+    async (): Promise<SnapshotIntegrityState | null> => {
+      if (!editableBrief || revisions.length === 0) return null;
+      try {
+        const payloadJson = buildCanonicalPayloadJson({
+          revisions,
+          activeRevisionIndex,
+          brief: editableBrief,
+          questions,
+        });
+        const seal = await computeBriefSeal(payloadJson);
+        const state: SnapshotIntegrityState = {
+          status: "sealed",
+          sealCode: seal.seal_code,
+          expectedSha256: seal.sha256,
+          computedSha256: seal.sha256,
+        };
+        setSnapshotIntegrity(state);
+        return state;
+      } catch {
+        return null;
+      }
+    };
+
+  const handleImportSnapshotChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    abortControllerRef.current?.abort();
+    setIsAnalyzing(false);
+    setImportError(null);
+    setErrorMsg(null);
+
+    try {
+      const parsed = await parseAndVerifySnapshotFile(file);
+      const targetIdx = parsed.payload.activeRevisionIndex;
+      const targetRev = parsed.payload.revisions[targetIdx];
+      const latestSection =
+        targetRev.sections[targetRev.sections.length - 1] ?? {
+          label: "Round 1",
+          start: 0,
+          end: targetRev.canonicalText.length,
+        };
+      const conflictText =
+        targetRev.sections.length >= 2
+          ? targetRev.canonicalText.slice(
+              latestSection.start,
+              latestSection.end
+            )
+          : targetRev.canonicalText;
+      const conflictOffset =
+        targetRev.sections.length >= 2 ? latestSection.start : 0;
+
+      const [{ vagueScan, contradictions }, liveReadinessRes] =
+        await Promise.all([
+          scanVagueAndContradictions({
+            fullText: targetRev.canonicalText,
+            conflictText,
+            conflictOffset,
+          }),
+          computeLiveReadiness(
+            targetRev.wasmResult.verification,
+            parsed.payload.brief
+          ),
+        ]);
+
+      const refreshedWasm: WasmVerificationResult = {
+        ...targetRev.wasmResult,
+        vagueScan,
+        contradictions,
+        readiness: liveReadinessRes,
+      };
+
+      const refreshedRevisions = parsed.payload.revisions.map((r, idx) =>
+        idx === targetIdx ? { ...r, wasmResult: refreshedWasm } : r
+      );
+
+      setRevisions(refreshedRevisions);
+      setActiveRevisionIndex(targetIdx);
+      setAnalyzedText(targetRev.canonicalText);
+      setApiMeta({
+        mode: targetRev.mode,
+        model: targetRev.model,
+        fallback_reason: targetRev.fallback_reason,
+      });
+      setWasmResult(refreshedWasm);
+      setLiveReadiness(liveReadinessRes);
+      setEditableBrief(parsed.payload.brief);
+      setQuestions(parsed.payload.questions);
+      setHasUserEdits(false);
+      setConfirmDiscard(false);
+      setIsComposerExpanded(false);
+      setIsReplyComposerOpen(false);
+      setActiveHighlight(null);
+      setHoveredSpan(null);
+      setReqFilter("All");
+      setMobileTab("brief");
+
+      const nextIntegrity: SnapshotIntegrityState = {
+        status: parsed.status,
+        sealCode: parsed.envelope.seal_code,
+        expectedSha256: parsed.sealResult.expected_sha256,
+        computedSha256: parsed.sealResult.computed_sha256,
+        sealedAt: parsed.envelope.sealed_at,
+      };
+      setSnapshotIntegrity(nextIntegrity);
+      setShowTamperHashes(parsed.status === "tampered");
+      setStatusAnnouncement(
+        parsed.status === "verified"
+          ? `Verified snapshot loaded with seal ${parsed.envelope.seal_code}.`
+          : "Warning: Integrity seal mismatch detected in loaded snapshot."
+      );
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? err.message
+          : "Failed to open .verba.json snapshot."
+      );
+    }
   };
 
   const handleRequestNewMessage = () => {
@@ -629,7 +844,7 @@ export function VerbaWorkspace() {
     };
 
     setQuestions((prev) => [newQuestion, ...prev]);
-    setHasUserEdits(true);
+    markWorkspaceEdited();
     setAddedVagueKeys((prev) => [...prev, vagueKey(term)]);
     setQuestionNotice(`Added clarification for "${term.term}" to Questions.`);
     window.setTimeout(() => {
@@ -663,7 +878,7 @@ export function VerbaWorkspace() {
     };
 
     setQuestions((prev) => [newQuestion, ...prev]);
-    setHasUserEdits(true);
+    markWorkspaceEdited();
     setAddedVagueKeys((prev) => [...prev, key]);
     setQuestionNotice(`Added ${item.category} conflict question to Questions.`);
     window.setTimeout(() => {
@@ -676,6 +891,16 @@ export function VerbaWorkspace() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#1F1B18]">
       <div className="no-print">
+        {/* Hidden file input for portable .verba.json snapshot import */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleImportSnapshotChange}
+          className="sr-only"
+          aria-label="Open .verba.json snapshot file"
+        />
+
         {/* Editorial Masthead */}
         <header className="border-b border-[#DFD3C0] bg-[#EFE7DA]/80">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
@@ -696,6 +921,14 @@ export function VerbaWorkspace() {
 
             {hasResult && (
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-[#5B1A24]" />
+                  Open .verba.json
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsReplyComposerOpen((o) => !o)}
@@ -880,12 +1113,22 @@ export function VerbaWorkspace() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                disabled={isAnalyzing}
-                onClick={() => handleAnalyze()}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#5B1A24] px-4 py-2 text-sm font-semibold text-[#FFFDF9] shadow-xs transition hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
-              >
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA] px-3 py-2 text-xs font-semibold text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-[#5B1A24]" />
+                  Open .verba.json
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  onClick={() => handleAnalyze()}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#5B1A24] px-4 py-2 text-sm font-semibold text-[#FFFDF9] shadow-xs transition hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
+                >
                 {isAnalyzing ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -898,6 +1141,7 @@ export function VerbaWorkspace() {
                   </>
                 )}
               </button>
+              </div>
             </div>
 
             {isAnalyzing && (
@@ -952,6 +1196,25 @@ export function VerbaWorkspace() {
               </div>
             )}
           </section>
+        )}
+
+        {importError && (
+          <div
+            role="alert"
+            className="verba-fade-in flex items-center justify-between gap-2 rounded-xl border border-[#B95B66]/50 bg-[#F9E6E8] px-4 py-3 text-sm text-[#7E1D2A]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{importError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImportError(null)}
+              className="cursor-pointer text-xs font-semibold underline underline-offset-2"
+            >
+              Dismiss
+            </button>
+          </div>
         )}
 
         {/* Empty Landing Framing Strip */}
@@ -1009,6 +1272,7 @@ export function VerbaWorkspace() {
         {hasResult && wasmResult && editableBrief && apiMeta && (
           <>
             <span className="sr-only" aria-live="polite">
+              {statusAnnouncement ? `${statusAnnouncement} ` : ""}
               Analysis complete.{" "}
               {activeRevision?.diffFromPrev
                 ? `Revision ${activeRevision.roundNumber}: readiness ${activeRevision.diffFromPrev.readiness_before}% to ${activeRevision.diffFromPrev.readiness_after}% (${activeRevision.diffFromPrev.readiness_delta >= 0 ? "+" : ""}${activeRevision.diffFromPrev.readiness_delta} pts). `
@@ -1212,6 +1476,85 @@ export function VerbaWorkspace() {
               readiness={liveReadiness ?? wasmResult.readiness}
               onOpenAuditDrawer={() => setIsAuditDrawerOpen(true)}
             />
+
+            {/* Snapshot Integrity Strip (only when sealed or imported) */}
+            {snapshotIntegrity && (
+              <section
+                aria-label="Snapshot Integrity Status"
+                className={`verba-fade-in rounded-xl border px-4 py-2.5 text-xs ${
+                  snapshotIntegrity.status === "tampered"
+                    ? "border-[#7E1D2A]/50 bg-[#F9E6E8] text-[#7E1D2A]"
+                    : "border-[#1F5E3B]/35 bg-[#E7F2EB] text-[#184B2E]"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {snapshotIntegrity.status === "tampered" ? (
+                      <>
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        <span className="font-semibold">
+                          Integrity seal mismatch — this snapshot was modified
+                          after export
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          <strong>
+                            {snapshotIntegrity.status === "verified"
+                              ? "Verified snapshot"
+                              : "Sealed snapshot"}
+                          </strong>{" "}
+                          · Seal{" "}
+                          <span className="font-mono-telemetry font-semibold">
+                            {snapshotIntegrity.sealCode}
+                          </span>{" "}
+                          · Checked locally in Rust/WASM
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  {snapshotIntegrity.status === "tampered" && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTamperHashes((v) => !v)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#7E1D2A]/35 bg-[#FFFDF9] px-2 py-0.5 text-[11px] font-semibold text-[#7E1D2A] hover:bg-[#F7EAEC]"
+                    >
+                      {showTamperHashes ? (
+                        <>
+                          Hide hashes <ChevronUp className="h-3 w-3" />
+                        </>
+                      ) : (
+                        <>
+                          Inspect hashes <ChevronDown className="h-3 w-3" />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {snapshotIntegrity.status === "tampered" &&
+                  showTamperHashes && (
+                    <div className="mt-2.5 space-y-1.5 border-t border-[#B95B66]/35 pt-2 text-[11px]">
+                      <p className="text-[#5B1A24]">
+                        Caution: Loaded in flagged read-only review state because
+                        the cryptographic SHA-256 digest does not match the
+                        original seal.
+                      </p>
+                      <div className="font-mono-telemetry break-all">
+                        <strong>Expected:</strong>{" "}
+                        {snapshotIntegrity.expectedSha256}
+                      </div>
+                      <div className="font-mono-telemetry break-all">
+                        <strong>Computed:</strong>{" "}
+                        {snapshotIntegrity.computedSha256}
+                      </div>
+                    </div>
+                  )}
+              </section>
+            )}
 
             <RevisionDiffPanel
               revisions={revisions}
@@ -1583,11 +1926,23 @@ export function VerbaWorkspace() {
                     readiness={liveReadiness ?? wasmResult.readiness}
                     verificationSummary={wasmResult.verification.summary}
                     revisionLabel={revisionLabel}
-                    readOnly={isViewingOlderRevision}
+                    readOnly={
+                      isViewingOlderRevision ||
+                      snapshotIntegrity?.status === "tampered"
+                    }
+                    sealInfo={snapshotIntegrity}
+                    isSavingSnapshot={isSavingSnapshot}
+                    onSaveSnapshot={handleSaveSnapshot}
+                    onComputeSealForPrint={handleComputeSealForPrint}
                     onChange={(nextBrief) => {
-                      if (isViewingOlderRevision) return;
+                      if (
+                        isViewingOlderRevision ||
+                        snapshotIntegrity?.status === "tampered"
+                      ) {
+                        return;
+                      }
                       setEditableBrief(nextBrief);
-                      setHasUserEdits(true);
+                      markWorkspaceEdited();
                     }}
                   />
                 </div>
@@ -1604,11 +1959,24 @@ export function VerbaWorkspace() {
                     readiness={liveReadiness ?? wasmResult.readiness}
                     verificationSummary={wasmResult.verification.summary}
                     revisionLabel={revisionLabel}
-                    readOnly={isViewingOlderRevision}
+                    sealCode={
+                      snapshotIntegrity && snapshotIntegrity.status !== "tampered"
+                        ? snapshotIntegrity.sealCode
+                        : undefined
+                    }
+                    readOnly={
+                      isViewingOlderRevision ||
+                      snapshotIntegrity?.status === "tampered"
+                    }
                     onChange={(nextQuestions) => {
-                      if (isViewingOlderRevision) return;
+                      if (
+                        isViewingOlderRevision ||
+                        snapshotIntegrity?.status === "tampered"
+                      ) {
+                        return;
+                      }
                       setQuestions(nextQuestions);
-                      setHasUserEdits(true);
+                      markWorkspaceEdited();
                     }}
                   />
                 </div>
@@ -1635,6 +2003,7 @@ export function VerbaWorkspace() {
           readiness={liveReadiness ?? wasmResult.readiness}
           verificationSummary={wasmResult.verification.summary}
           revisionLabel={revisionLabel}
+          sealInfo={snapshotIntegrity}
         />
       )}
     </div>

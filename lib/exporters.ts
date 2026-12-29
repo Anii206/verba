@@ -8,6 +8,7 @@ import type {
 export interface ExportOptions {
   omitAnswered?: boolean;
   revisionLabel?: string;
+  sealCode?: string;
 }
 
 function isTbc(val: string): boolean {
@@ -190,11 +191,14 @@ export function formatMarkdownSpec(
   const revPrefix = options.revisionLabel
     ? `**Revision:** ${options.revisionLabel} · `
     : "";
+  const sealSuffix = options.sealCode
+    ? ` · **Seal:** \`${options.sealCode}\``
+    : "";
 
   const metaLine =
     readiness && summary
-      ? `> ${revPrefix}**Readiness:** ${readiness.score}% · **Verified Quotes:** ${summary.verified_quote_count}/${summary.total_requirements} · **Blocking Unknowns:** ${readiness.blocking_unknowns}`
-      : `> ${revPrefix}**Status:** Quote-verified brief`;
+      ? `> ${revPrefix}**Readiness:** ${readiness.score}% · **Verified Quotes:** ${summary.verified_quote_count}/${summary.total_requirements} · **Blocking Unknowns:** ${readiness.blocking_unknowns}${sealSuffix}`
+      : `> ${revPrefix}**Status:** Quote-verified brief${sealSuffix}`;
 
   const questionLines =
     activeQuestions.length > 0

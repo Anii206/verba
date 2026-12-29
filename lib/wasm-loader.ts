@@ -1,5 +1,6 @@
 import type {
   AnalyzeDraftResponse,
+  BriefSealOutput,
   ContradictionScanOutput,
   EditableBrief,
   PreflightScanOutput,
@@ -7,6 +8,7 @@ import type {
   RevisionDiffOutput,
   VagueScanOutput,
   VerificationOutput,
+  VerifySealOutput,
   WasmVerificationResult,
 } from "./schemas";
 
@@ -25,6 +27,8 @@ interface VerbaWasmModule {
     prevConflictsJson: string,
     nextConflictsJson: string
   ) => string;
+  compute_brief_seal: (payloadJson: string) => string;
+  verify_snapshot_seal: (payloadJson: string, expectedSha256: string) => string;
 }
 
 export function warmUpVerbaWasm(): void {
@@ -154,6 +158,58 @@ export async function runRevisionDiff(params: {
     JSON.stringify(params.nextConflicts)
   );
   return parseWasmJson<RevisionDiffOutput>(raw);
+}
+
+export async function computeBriefSeal(
+  payloadJson: string
+): Promise<BriefSealOutput> {
+  const mod = await loadVerbaWasm();
+  return parseWasmJson<BriefSealOutput>(mod.compute_brief_seal(payloadJson));
+}
+
+export async function verifySnapshotSeal(
+  payloadJson: string,
+  expectedSha256: string
+): Promise<VerifySealOutput> {
+  const mod = await loadVerbaWasm();
+  return parseWasmJson<VerifySealOutput>(
+    mod.verify_snapshot_seal(payloadJson, expectedSha256)
+  );
+}
+
+export async function scanVagueAndContradictions(params: {
+  fullText: string;
+  conflictText: string;
+  conflictOffset: number;
+}): Promise<{
+  vagueScan: VagueScanOutput;
+  contradictions: ContradictionScanOutput;
+}> {
+  const mod = await loadVerbaWasm();
+  const vagueScan = parseWasmJson<VagueScanOutput>(
+    mod.scan_vague_terms(params.fullText)
+  );
+  const rawConflicts = parseWasmJson<ContradictionScanOutput>(
+    mod.scan_contradictions(params.conflictText)
+  );
+  const contradictions: ContradictionScanOutput =
+    params.conflictOffset === 0
+      ? rawConflicts
+      : {
+          count: rawConflicts.count,
+          contradictions: rawConflicts.contradictions.map((c) => ({
+            ...c,
+            span_a: [
+              c.span_a[0] + params.conflictOffset,
+              c.span_a[1] + params.conflictOffset,
+            ],
+            span_b: [
+              c.span_b[0] + params.conflictOffset,
+              c.span_b[1] + params.conflictOffset,
+            ],
+          })),
+        };
+  return { vagueScan, contradictions };
 }
 
 export async function runPreflightScan(originalText: string): Promise<{
