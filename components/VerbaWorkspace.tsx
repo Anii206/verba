@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { BriefEditor } from "@/components/BriefEditor";
+import { GuardrailAuditDrawer } from "@/components/GuardrailAuditDrawer";
 import { GuardrailBar } from "@/components/GuardrailBar";
 import {
   SourceHighlighter,
@@ -39,6 +40,12 @@ import {
 import { computeLiveReadiness, runWasmVerification } from "@/lib/wasm-loader";
 
 type MobileTab = "source" | "brief" | "questions";
+type RequirementFilter =
+  | "All"
+  | "Confirmed"
+  | "Unclear"
+  | "Missing"
+  | "Downgraded";
 
 function toEditableBrief(draft: AnalyzeApiResponse["draft"]): EditableBrief {
   return {
@@ -100,6 +107,11 @@ export function VerbaWorkspace() {
   const [questions, setQuestions] = useState<ClientQuestion[]>([]);
   const [activeHighlight, setActiveHighlight] =
     useState<HighlightTarget | null>(null);
+  const [hoveredSpan, setHoveredSpan] = useState<[number, number] | null>(null);
+  const [reqFilter, setReqFilter] = useState<RequirementFilter>("All");
+  const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
+  const [addedVagueKeys, setAddedVagueKeys] = useState<string[]>([]);
+  const [questionNotice, setQuestionNotice] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("brief");
   const [isComposerExpanded, setIsComposerExpanded] = useState(true);
   const [copiedQuestions, setCopiedQuestions] = useState<
@@ -107,6 +119,7 @@ export function VerbaWorkspace() {
   >(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
 
   const hasResult = Boolean(
     wasmResult && editableBrief && apiMeta && analyzedText
@@ -184,6 +197,11 @@ export function VerbaWorkspace() {
       setLiveReadiness(verified.readiness);
       setEditableBrief(toEditableBrief(payload.draft));
       setQuestions(payload.draft.client_questions);
+      setReqFilter("All");
+      setAddedVagueKeys([]);
+      setQuestionNotice(null);
+      setIsAuditDrawerOpen(false);
+      setHoveredSpan(null);
       setMobileTab("brief");
       setIsComposerExpanded(false);
     } catch (err) {
@@ -217,13 +235,82 @@ export function VerbaWorkspace() {
     setEditableBrief(null);
     setQuestions([]);
     setActiveHighlight(null);
+    setHoveredSpan(null);
+    setReqFilter("All");
+    setAddedVagueKeys([]);
+    setQuestionNotice(null);
+    setIsAuditDrawerOpen(false);
     setErrorMsg(null);
     setIsComposerExpanded(true);
   };
 
   const focusSpanInSource = (target: HighlightTarget) => {
-    setActiveHighlight({ ...target });
+    setActiveHighlight({ ...target, pulseKey: Date.now() });
     setMobileTab("source");
+  };
+
+  const focusRequirementFromSource = (
+    reqIndex: number,
+    req: VerifiedRequirement
+  ) => {
+    if (!req.span) return;
+    setActiveHighlight({
+      span: req.span,
+      kind: req.status === "Confirmed" ? "confirmed" : "unclear",
+      label: req.title,
+      reqIndex,
+      pulseKey: Date.now(),
+    });
+    setReqFilter("All");
+
+    window.requestAnimationFrame(() => {
+      const card = reqCardRefs.current[reqIndex];
+      if (card) {
+        const reduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        card.scrollIntoView({
+          behavior: reduced ? "auto" : "smooth",
+          block: "center",
+        });
+      }
+    });
+  };
+
+  const vagueKey = (term: VagueTermMatch) =>
+    `${term.span[0]}:${term.span[1]}:${term.term.toLowerCase()}`;
+
+  const isVagueTermAdded = (term: VagueTermMatch): boolean => {
+    const key = vagueKey(term);
+    if (addedVagueKeys.includes(key)) return true;
+    const targetPhrase = `"${term.term.toLowerCase()}"`;
+    return questions.some((q) =>
+      q.question.toLowerCase().includes(targetPhrase)
+    );
+  };
+
+  const handleAddQuestionFromVagueTerm = (term: VagueTermMatch) => {
+    if (isVagueTermAdded(term)) return;
+
+    const priority: ClientQuestion["priority"] =
+      term.category === "timeline" || term.category === "budget"
+        ? "High"
+        : "Medium";
+
+    const newQuestion: ClientQuestion = {
+      priority,
+      question: `Regarding "${term.term}": ${term.prompt}`,
+      reason: `Flagged by Rust vague-term scanner (${term.category}) at [${term.span[0]}:${term.span[1]}].`,
+    };
+
+    setQuestions((prev) => [newQuestion, ...prev]);
+    setAddedVagueKeys((prev) => [...prev, vagueKey(term)]);
+    setQuestionNotice(`Added clarification for "${term.term}" to Questions.`);
+    window.setTimeout(() => {
+      setQuestionNotice((cur) =>
+        cur?.includes(`"${term.term}"`) ? null : cur
+      );
+    }, 2600);
   };
 
   const handleCopyQuestions = async (format: "plain" | "markdown") => {
@@ -399,7 +486,24 @@ export function VerbaWorkspace() {
               fallbackReason={apiMeta.fallback_reason}
               wasmResult={wasmResult}
               readiness={liveReadiness ?? wasmResult.readiness}
+              onOpenAuditDrawer={() => setIsAuditDrawerOpen(true)}
             />
+
+            {questionNotice && (
+              <div
+                role="status"
+                className="verba-fade-in flex items-center justify-between gap-2 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-3 py-2 text-xs font-medium text-[#184B2E]"
+              >
+                <span>{questionNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileTab("questions")}
+                  className="cursor-pointer font-semibold underline underline-offset-2 lg:hidden"
+                >
+                  View Questions ({questions.length})
+                </button>
+              </div>
+            )}
 
             {/* Mobile-only clean tabs (no overlapping congested panels) */}
             <div
@@ -460,6 +564,9 @@ export function VerbaWorkspace() {
                   requirements={wasmResult.verification.requirements}
                   vagueTerms={wasmResult.vagueScan.terms}
                   activeHighlight={activeHighlight}
+                  hoveredSpan={hoveredSpan}
+                  onHoverSpan={setHoveredSpan}
+                  onSelectQuoteSpan={focusRequirementFromSource}
                   onSelectVagueTerm={(term: VagueTermMatch) =>
                     focusSpanInSource({
                       span: term.span,
@@ -467,6 +574,8 @@ export function VerbaWorkspace() {
                       label: `Vague term: "${term.term}" — ${term.prompt}`,
                     })
                   }
+                  onAddQuestionFromVagueTerm={handleAddQuestionFromVagueTerm}
+                  isVagueTermAdded={isVagueTermAdded}
                 />
               </div>
 
@@ -483,124 +592,241 @@ export function VerbaWorkspace() {
                     aria-label="Verified Requirements Breakdown"
                     className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
                   >
-                    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
-                      <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
-                        Extracted Requirements
-                      </h2>
-                      <div className="flex flex-wrap gap-2 text-xs">
-                        <span className="rounded-full bg-[#E7F2EB] px-2.5 py-0.5 font-medium text-[#184B2E]">
-                          {wasmResult.verification.summary.confirmed_count}{" "}
-                          Confirmed
+                    <header className="space-y-2.5 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
+                          Extracted Requirements
+                        </h2>
+                        <span className="text-xs text-[#62564E]">
+                          {wasmResult.verification.summary.verified_quote_count}{" "}
+                          verified quotes
                         </span>
-                        <span className="rounded-full bg-[#FDF1DC] px-2.5 py-0.5 font-medium text-[#8A4B08]">
-                          {wasmResult.verification.summary.unclear_count}{" "}
-                          Unclear
-                        </span>
-                        <span className="rounded-full bg-[#F9E6E8] px-2.5 py-0.5 font-medium text-[#7E1D2A]">
-                          {wasmResult.verification.summary.missing_count}{" "}
-                          Missing
-                        </span>
+                      </div>
+
+                      {/* Filter Pills */}
+                      <div
+                        role="group"
+                        aria-label="Filter requirements by status"
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        {(
+                          [
+                            {
+                              key: "All",
+                              label: "All",
+                              count:
+                                wasmResult.verification.summary
+                                  .total_requirements,
+                            },
+                            {
+                              key: "Confirmed",
+                              label: "Confirmed",
+                              count:
+                                wasmResult.verification.summary.confirmed_count,
+                            },
+                            {
+                              key: "Unclear",
+                              label: "Unclear",
+                              count:
+                                wasmResult.verification.summary.unclear_count,
+                            },
+                            {
+                              key: "Missing",
+                              label: "Missing",
+                              count:
+                                wasmResult.verification.summary.missing_count,
+                            },
+                            {
+                              key: "Downgraded",
+                              label: "Downgraded",
+                              count:
+                                wasmResult.verification.summary
+                                  .downgraded_count,
+                            },
+                          ] as const
+                        ).map((pill) => {
+                          const active = reqFilter === pill.key;
+                          const isDimmed =
+                            pill.key === "Downgraded" &&
+                            pill.count === 0 &&
+                            !active;
+
+                          return (
+                            <button
+                              key={pill.key}
+                              type="button"
+                              onClick={() => setReqFilter(pill.key)}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                                active
+                                  ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
+                                  : isDimmed
+                                  ? "border-[#DFD3C0]/70 bg-[#F6F1E9]/60 text-[#8D7D70] hover:border-[#5B1A24]/40 hover:text-[#3E1018]"
+                                  : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                              }`}
+                            >
+                              <span>{pill.label}</span>
+                              <span
+                                className={`font-mono-telemetry text-[11px] ${
+                                  active ? "text-[#FFFDF9]/85" : "opacity-75"
+                                }`}
+                              >
+                                {pill.count}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </header>
 
-                    <ul className="divide-y divide-[#E7DEC9]">
-                      {wasmResult.verification.requirements.map((req, idx) => {
-                        const clickable = Boolean(req.span);
-                        const isSelected =
-                          clickable &&
-                          activeHighlight?.span[0] === req.span?.[0] &&
-                          activeHighlight?.span[1] === req.span?.[1];
-
-                        return (
-                          <li
-                            key={`${req.title}-${idx}`}
-                            className={`p-4 transition ${
-                              isSelected ? "bg-[#F7EAEC]/55" : ""
-                            }`}
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#62564E]">
-                                  {req.category}
-                                </span>
-                                <h3 className="text-[15px] font-semibold text-[#1F1B18]">
-                                  {req.title}
-                                </h3>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {req.downgraded_by_guardrail && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-[#7E1D2A]/40 bg-[#5B1A24] px-2.5 py-0.5 text-[11px] font-semibold text-[#FFFDF9]">
-                                    <ShieldAlert className="h-3 w-3" />
-                                    Downgraded from {req.original_status}
-                                  </span>
-                                )}
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusPillClasses(
-                                    req.status
-                                  )}`}
-                                >
-                                  {req.status === "Confirmed" && (
-                                    <CheckCircle2 className="h-3 w-3" />
-                                  )}
-                                  {req.status}
-                                </span>
-                              </div>
-                            </div>
-
-                            {req.note && (
-                              <p className="mt-1.5 text-sm text-[#4B413B]">
-                                {req.note}
-                              </p>
-                            )}
-
-                            {req.guardrail_reason && (
-                              <p className="mt-1.5 rounded-md border border-[#B95B66]/35 bg-[#F9E6E8]/70 px-2.5 py-1.5 text-xs text-[#7E1D2A]">
-                                <strong>Guardrail:</strong>{" "}
-                                {req.guardrail_reason}
-                              </p>
-                            )}
-
-                            {req.quote && (
-                              <div className="mt-2">
-                                {clickable && req.span ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      focusSpanInSource({
-                                        span: req.span!,
-                                        kind:
-                                          req.status === "Confirmed"
-                                            ? "confirmed"
-                                            : "unclear",
-                                        label: req.title,
-                                      })
-                                    }
-                                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-left text-xs transition ${
-                                      isSelected
-                                        ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
-                                        : "border-[#DFD3C0] bg-[#F6F1E9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
-                                    }`}
-                                  >
-                                    <Link2 className="h-3.5 w-3.5 shrink-0" />
-                                    <span className="italic">
-                                      &ldquo;{req.quote}&rdquo;
-                                    </span>
-                                    <span className="ml-1 font-mono-telemetry text-[10px] opacity-75">
-                                      [{req.span[0]}:{req.span[1]}]
-                                    </span>
-                                  </button>
-                                ) : (
-                                  <span className="inline-block rounded-md border border-dashed border-[#B95B66]/45 bg-[#F9E6E8]/40 px-2.5 py-1 text-xs italic text-[#7E1D2A]">
-                                    Unverified quote: &ldquo;{req.quote}&rdquo;
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </li>
+                    {(() => {
+                      const indexedReqs =
+                        wasmResult.verification.requirements.map(
+                          (req, idx) => ({ req, idx })
                         );
-                      })}
-                    </ul>
+                      const filteredReqs = indexedReqs.filter(({ req }) => {
+                        if (reqFilter === "All") return true;
+                        if (reqFilter === "Downgraded") {
+                          return req.downgraded_by_guardrail;
+                        }
+                        return req.status === reqFilter;
+                      });
+
+                      if (filteredReqs.length === 0) {
+                        return (
+                          <div className="px-4 py-8 text-center text-sm text-[#62564E]">
+                            No requirements match the{" "}
+                            <span className="font-semibold text-[#3E1018]">
+                              {reqFilter}
+                            </span>{" "}
+                            filter.
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <ul className="divide-y divide-[#E7DEC9]">
+                          {filteredReqs.map(({ req, idx }) => {
+                            const clickable = Boolean(req.span);
+                            const isSelected =
+                              (activeHighlight?.reqIndex !== undefined &&
+                                activeHighlight.reqIndex === idx) ||
+                              (clickable &&
+                                activeHighlight?.span[0] === req.span?.[0] &&
+                                activeHighlight?.span[1] === req.span?.[1]);
+                            const isHovered =
+                              clickable &&
+                              hoveredSpan !== null &&
+                              req.span !== null &&
+                              hoveredSpan[0] === req.span[0] &&
+                              hoveredSpan[1] === req.span[1];
+
+                            return (
+                              <li
+                                key={`${req.title}-${idx}`}
+                                ref={(el) => {
+                                  reqCardRefs.current[idx] = el;
+                                }}
+                                onMouseEnter={() => {
+                                  if (req.span) setHoveredSpan(req.span);
+                                }}
+                                onMouseLeave={() => {
+                                  if (req.span) setHoveredSpan(null);
+                                }}
+                                className={`p-4 transition ${
+                                  isSelected
+                                    ? "bg-[#F7EAEC]/65 ring-1 ring-inset ring-[#5B1A24]/35"
+                                    : isHovered
+                                    ? "bg-[#EFE7DA]/55"
+                                    : ""
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div>
+                                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#62564E]">
+                                      {req.category}
+                                    </span>
+                                    <h3 className="text-[15px] font-semibold text-[#1F1B18]">
+                                      {req.title}
+                                    </h3>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {req.downgraded_by_guardrail && (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-[#7E1D2A]/40 bg-[#5B1A24] px-2.5 py-0.5 text-[11px] font-semibold text-[#FFFDF9]">
+                                        <ShieldAlert className="h-3 w-3" />
+                                        Downgraded from {req.original_status}
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusPillClasses(
+                                        req.status
+                                      )}`}
+                                    >
+                                      {req.status === "Confirmed" && (
+                                        <CheckCircle2 className="h-3 w-3" />
+                                      )}
+                                      {req.status}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {req.note && (
+                                  <p className="mt-1.5 text-sm text-[#4B413B]">
+                                    {req.note}
+                                  </p>
+                                )}
+
+                                {req.guardrail_reason && (
+                                  <p className="mt-1.5 rounded-md border border-[#B95B66]/35 bg-[#F9E6E8]/70 px-2.5 py-1.5 text-xs text-[#7E1D2A]">
+                                    <strong>Guardrail:</strong>{" "}
+                                    {req.guardrail_reason}
+                                  </p>
+                                )}
+
+                                {req.quote && (
+                                  <div className="mt-2">
+                                    {clickable && req.span ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          focusSpanInSource({
+                                            span: req.span!,
+                                            kind:
+                                              req.status === "Confirmed"
+                                                ? "confirmed"
+                                                : "unclear",
+                                            label: req.title,
+                                            reqIndex: idx,
+                                          })
+                                        }
+                                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-left text-xs transition ${
+                                          isSelected
+                                            ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
+                                            : "border-[#DFD3C0] bg-[#F6F1E9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                                        }`}
+                                      >
+                                        <Link2 className="h-3.5 w-3.5 shrink-0" />
+                                        <span className="italic">
+                                          &ldquo;{req.quote}&rdquo;
+                                        </span>
+                                        <span className="ml-1 font-mono-telemetry text-[10px] opacity-75">
+                                          [{req.span[0]}:{req.span[1]}]
+                                        </span>
+                                      </button>
+                                    ) : (
+                                      <span className="inline-block rounded-md border border-dashed border-[#B95B66]/45 bg-[#F9E6E8]/40 px-2.5 py-1 text-xs italic text-[#7E1D2A]">
+                                        Unverified quote: &ldquo;{req.quote}
+                                        &rdquo;
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
                   </section>
 
                   <BriefEditor
@@ -696,6 +922,13 @@ export function VerbaWorkspace() {
                 </section>
               </div>
             </div>
+            <GuardrailAuditDrawer
+              open={isAuditDrawerOpen}
+              onClose={() => setIsAuditDrawerOpen(false)}
+              originalText={analyzedText}
+              wasmResult={wasmResult}
+              readiness={liveReadiness ?? wasmResult.readiness}
+            />
           </>
         )}
       </main>

@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { AlertTriangle, FileText, Quote } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  FileText,
+  Plus,
+  Quote,
+  X,
+} from "lucide-react";
 import type { VagueTermMatch, VerifiedRequirement } from "@/lib/schemas";
 
 export interface HighlightTarget {
   span: [number, number];
   kind: "confirmed" | "unclear" | "vague";
   label: string;
+  reqIndex?: number;
+  pulseKey?: number;
 }
 
 interface SourceHighlighterProps {
@@ -15,22 +24,38 @@ interface SourceHighlighterProps {
   requirements: VerifiedRequirement[];
   vagueTerms: VagueTermMatch[];
   activeHighlight: HighlightTarget | null;
+  hoveredSpan: [number, number] | null;
+  onHoverSpan: (span: [number, number] | null) => void;
+  onSelectQuoteSpan: (reqIndex: number, req: VerifiedRequirement) => void;
   onSelectVagueTerm: (term: VagueTermMatch) => void;
+  onAddQuestionFromVagueTerm: (term: VagueTermMatch) => void;
+  isVagueTermAdded: (term: VagueTermMatch) => boolean;
 }
 
 interface TextSegment {
   text: string;
   start: number;
   end: number;
-  kind: "plain" | "confirmed" | "unclear" | "vague" | "active";
-  tooltip?: string;
+  quoteKind: "confirmed" | "unclear" | null;
+  reqIndex: number | null;
+  quoteLabel?: string;
+  vagueTerm: VagueTermMatch | null;
+  isSelected: boolean;
+  isHovered: boolean;
 }
 
-function buildSegments(
+interface PopoverState {
+  term: VagueTermMatch;
+  top: number;
+  left: number;
+}
+
+function buildLayeredSegments(
   text: string,
   requirements: VerifiedRequirement[],
   vagueTerms: VagueTermMatch[],
-  activeHighlight: HighlightTarget | null
+  activeHighlight: HighlightTarget | null,
+  hoveredSpan: [number, number] | null
 ): TextSegment[] {
   if (!text) return [];
 
@@ -40,10 +65,11 @@ function buildSegments(
     start: number;
     end: number;
     kind: "confirmed" | "unclear";
+    reqIndex: number;
     label: string;
   }> = [];
 
-  for (const req of requirements) {
+  requirements.forEach((req, idx) => {
     if (req.span && (req.status === "Confirmed" || req.status === "Unclear")) {
       const [s, e] = req.span;
       if (s >= 0 && e <= text.length && s < e) {
@@ -53,11 +79,12 @@ function buildSegments(
           start: s,
           end: e,
           kind: req.status === "Confirmed" ? "confirmed" : "unclear",
+          reqIndex: idx,
           label: req.title,
         });
       }
     }
-  }
+  });
 
   for (const term of vagueTerms) {
     const [s, e] = term.span;
@@ -75,6 +102,14 @@ function buildSegments(
     }
   }
 
+  if (hoveredSpan) {
+    const [s, e] = hoveredSpan;
+    if (s >= 0 && e <= text.length && s < e) {
+      boundaries.add(s);
+      boundaries.add(e);
+    }
+  }
+
   const sorted = Array.from(boundaries).sort((a, b) => a - b);
   const segments: TextSegment[] = [];
 
@@ -83,38 +118,31 @@ function buildSegments(
     const end = sorted[i + 1];
     if (start >= end) continue;
 
-    const isActive =
+    const isSelected =
       activeHighlight !== null &&
       start >= activeHighlight.span[0] &&
       end <= activeHighlight.span[1];
 
-    const matchingVague = vagueTerms.find(
-      (v) => start >= v.span[0] && end <= v.span[1]
-    );
-    const matchingQuote = quoteSpans.find(
-      (q) => start >= q.start && end <= q.end
-    );
+    const isHovered =
+      hoveredSpan !== null &&
+      start >= hoveredSpan[0] &&
+      end <= hoveredSpan[1];
 
-    let kind: TextSegment["kind"] = "plain";
-    let tooltip: string | undefined;
-
-    if (isActive) {
-      kind = "active";
-      tooltip = activeHighlight?.label;
-    } else if (matchingVague) {
-      kind = "vague";
-      tooltip = `Vague term: ${matchingVague.prompt}`;
-    } else if (matchingQuote) {
-      kind = matchingQuote.kind;
-      tooltip = matchingQuote.label;
-    }
+    const matchingVague =
+      vagueTerms.find((v) => start >= v.span[0] && end <= v.span[1]) ?? null;
+    const matchingQuote =
+      quoteSpans.find((q) => start >= q.start && end <= q.end) ?? null;
 
     segments.push({
       text: text.slice(start, end),
       start,
       end,
-      kind,
-      tooltip,
+      quoteKind: matchingQuote ? matchingQuote.kind : null,
+      reqIndex: matchingQuote ? matchingQuote.reqIndex : null,
+      quoteLabel: matchingQuote?.label,
+      vagueTerm: matchingVague,
+      isSelected,
+      isHovered,
     });
   }
 
@@ -126,30 +154,107 @@ export function SourceHighlighter({
   requirements,
   vagueTerms,
   activeHighlight,
+  hoveredSpan,
+  onHoverSpan,
+  onSelectQuoteSpan,
   onSelectVagueTerm,
+  onAddQuestionFromVagueTerm,
+  isVagueTermAdded,
 }: SourceHighlighterProps) {
+  const cardRef = useRef<HTMLElement | null>(null);
   const activeMarkRef = useRef<HTMLElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [popover, setPopover] = useState<PopoverState | null>(null);
 
   const segments = useMemo(
-    () => buildSegments(originalText, requirements, vagueTerms, activeHighlight),
-    [originalText, requirements, vagueTerms, activeHighlight]
+    () =>
+      buildLayeredSegments(
+        originalText,
+        requirements,
+        vagueTerms,
+        activeHighlight,
+        hoveredSpan
+      ),
+    [originalText, requirements, vagueTerms, activeHighlight, hoveredSpan]
   );
 
+  // Close popover when source text changes
+  useEffect(() => {
+    setPopover(null);
+  }, [originalText]);
+
+  // Scroll active highlight into view (respecting prefers-reduced-motion)
   useEffect(() => {
     if (activeHighlight && activeMarkRef.current) {
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       activeMarkRef.current.scrollIntoView({
-        behavior: "smooth",
+        behavior: reduced ? "auto" : "smooth",
         block: "center",
       });
     }
   }, [activeHighlight]);
 
-  const firstActiveIdx = segments.findIndex((s) => s.kind === "active");
+  // Escape & click-outside dismiss for vague-term popover
+  useEffect(() => {
+    if (!popover) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPopover(null);
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (popoverRef.current?.contains(target)) return;
+      if (target.closest("[data-vague-trigger='true']")) return;
+      setPopover(null);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleMouseDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleMouseDown);
+    };
+  }, [popover]);
+
+  const openPopoverForTerm = (
+    term: VagueTermMatch,
+    anchorRect?: DOMRect
+  ) => {
+    const cardEl = cardRef.current;
+    if (!cardEl) return;
+
+    const cardRect = cardEl.getBoundingClientRect();
+    const popWidth = Math.min(310, Math.max(220, cardRect.width - 24));
+
+    let top = 58;
+    let left = 12;
+
+    if (anchorRect) {
+      const relTop = anchorRect.bottom - cardRect.top + 8;
+      const relAbove = anchorRect.top - cardRect.top - 168;
+      const maxTop = Math.max(56, cardRect.height - 175);
+      top = relTop <= maxTop ? relTop : Math.max(52, relAbove);
+
+      const relLeft = anchorRect.left - cardRect.left;
+      left = Math.max(12, Math.min(relLeft, cardRect.width - popWidth - 12));
+    }
+
+    setPopover({ term, top, left });
+  };
+
+  const firstActiveIdx = segments.findIndex((s) => s.isSelected);
 
   return (
     <section
+      ref={cardRef}
       aria-label="Pinned Original Client Message"
-      className="flex flex-col rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
+      className="relative flex flex-col rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
         <div className="flex items-center gap-2">
@@ -165,65 +270,165 @@ export function SourceHighlighter({
           </span>
         ) : (
           <span className="text-xs text-[#62564E]">
-            Click any quote or vague term to locate
+            Click any highlight or vague phrase
           </span>
         )}
       </header>
 
       <div className="max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-7 text-[#1F1B18] whitespace-pre-wrap break-words lg:max-h-[520px]">
         {segments.map((seg, idx) => {
-          if (seg.kind === "active") {
+          const hasVague = Boolean(seg.vagueTerm);
+          const hasQuote = seg.quoteKind !== null && seg.reqIndex !== null;
+
+          if (!seg.isSelected && !hasVague && !hasQuote && !seg.isHovered) {
             return (
-              <mark
-                key={`${seg.start}-${seg.end}-${idx}`}
-                ref={idx === firstActiveIdx ? activeMarkRef : undefined}
-                title={seg.tooltip}
-                className="highlight-active rounded-[3px] bg-[#5B1A24] py-[1px] text-[#FFFDF9] font-medium"
-              >
-                {seg.text}
-              </mark>
+              <span key={`${seg.start}-${seg.end}-${idx}`}>{seg.text}</span>
             );
           }
 
-          if (seg.kind === "vague") {
-            return (
-              <mark
-                key={`${seg.start}-${seg.end}-${idx}`}
-                title={seg.tooltip}
-                className="rounded-[2px] bg-[#FDF1DC] text-[#7A4106] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px]"
-              >
-                {seg.text}
-              </mark>
-            );
+          let className = "rounded-[2px] transition-colors ";
+          if (seg.isSelected) {
+            className +=
+              "highlight-active bg-[#5B1A24] py-[1px] text-[#FFFDF9] font-medium ";
+            if (hasVague) {
+              className +=
+                "underline decoration-[#F5C78E] decoration-wavy underline-offset-[5px] cursor-pointer ";
+            }
+          } else if (hasVague && hasQuote) {
+            className +=
+              "bg-[#FCEBD0] text-[#6B3706] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#F9DFB8] ";
+          } else if (hasVague) {
+            className +=
+              "bg-[#FDF1DC] text-[#7A4106] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FAE3BE] ";
+          } else if (seg.quoteKind === "confirmed") {
+            className +=
+              "bg-[#E7F2EB] text-[#184B2E] cursor-pointer hover:bg-[#D5EAD9] ";
+          } else if (seg.quoteKind === "unclear") {
+            className +=
+              "bg-[#F7ECE0] text-[#6D3B09] cursor-pointer hover:bg-[#F0DEC9] ";
           }
 
-          if (seg.kind === "confirmed") {
-            return (
-              <mark
-                key={`${seg.start}-${seg.end}-${idx}`}
-                title={seg.tooltip}
-                className="rounded-[2px] bg-[#E7F2EB] text-[#184B2E]"
-              >
-                {seg.text}
-              </mark>
-            );
+          if (!seg.isSelected && seg.isHovered) {
+            className += "ring-1 ring-[#5B1A24]/45 ";
           }
 
-          if (seg.kind === "unclear") {
-            return (
-              <mark
-                key={`${seg.start}-${seg.end}-${idx}`}
-                title={seg.tooltip}
-                className="rounded-[2px] bg-[#F7ECE0] text-[#6D3B09]"
-              >
-                {seg.text}
-              </mark>
-            );
-          }
+          const tooltip = hasVague
+            ? `Click to inspect vague term: "${seg.vagueTerm!.term}"`
+            : seg.quoteLabel;
 
-          return <span key={`${seg.start}-${seg.end}-${idx}`}>{seg.text}</span>;
+          return (
+            <mark
+              key={
+                seg.isSelected
+                  ? `${seg.start}-${seg.end}-${idx}-p${activeHighlight?.pulseKey ?? 0}`
+                  : `${seg.start}-${seg.end}-${idx}`
+              }
+              ref={idx === firstActiveIdx ? activeMarkRef : undefined}
+              data-vague-trigger={hasVague ? "true" : undefined}
+              role={hasVague || hasQuote ? "button" : undefined}
+              tabIndex={hasVague || hasQuote ? 0 : undefined}
+              title={tooltip}
+              onMouseEnter={() => {
+                if (hasVague && seg.vagueTerm) {
+                  onHoverSpan(seg.vagueTerm.span);
+                } else if (hasQuote && seg.reqIndex !== null) {
+                  const reqSpan = requirements[seg.reqIndex]?.span;
+                  if (reqSpan) onHoverSpan(reqSpan);
+                }
+              }}
+              onMouseLeave={() => {
+                if (hasVague || hasQuote) onHoverSpan(null);
+              }}
+              onClick={(e) => {
+                if (hasVague && seg.vagueTerm) {
+                  onSelectVagueTerm(seg.vagueTerm);
+                  openPopoverForTerm(
+                    seg.vagueTerm,
+                    e.currentTarget.getBoundingClientRect()
+                  );
+                } else if (hasQuote && seg.reqIndex !== null) {
+                  const req = requirements[seg.reqIndex];
+                  if (req) onSelectQuoteSpan(seg.reqIndex, req);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  if (hasVague && seg.vagueTerm) {
+                    onSelectVagueTerm(seg.vagueTerm);
+                    openPopoverForTerm(
+                      seg.vagueTerm,
+                      e.currentTarget.getBoundingClientRect()
+                    );
+                  } else if (hasQuote && seg.reqIndex !== null) {
+                    const req = requirements[seg.reqIndex];
+                    if (req) onSelectQuoteSpan(seg.reqIndex, req);
+                  }
+                }
+              }}
+              className={className.trim()}
+            >
+              {seg.text}
+            </mark>
+          );
         })}
       </div>
+
+      {/* Inline Vague-Term Editorial Popover */}
+      {popover && (
+        <div
+          ref={popoverRef}
+          role="dialog"
+          aria-label={`Clarification prompt for ${popover.term.term}`}
+          style={{ top: `${popover.top}px`, left: `${popover.left}px` }}
+          className="verba-fade-in absolute z-30 w-[min(310px,calc(100%-24px))] rounded-xl border border-[#5B1A24]/35 bg-[#FFFDF9] p-3.5 shadow-xl"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full border border-[#D8B480] bg-[#FDF1DC] px-2 py-0.5 text-[11px] font-semibold text-[#7A4106]">
+                &ldquo;{popover.term.term}&rdquo;
+              </span>
+              <span className="rounded-full bg-[#EFE7DA] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#5B1A24]">
+                {popover.term.category}
+              </span>
+              <span className="font-mono-telemetry text-[10px] text-[#62564E]">
+                [{popover.term.span[0]}:{popover.term.span[1]}]
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPopover(null)}
+              aria-label="Close vague term popover"
+              className="cursor-pointer rounded p-0.5 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <p className="mt-2 text-xs leading-relaxed text-[#2D2622]">
+            {popover.term.prompt}
+          </p>
+
+          <div className="mt-3 flex items-center justify-end gap-2">
+            {isVagueTermAdded(popover.term) ? (
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2.5 py-1 text-xs font-semibold text-[#184B2E]">
+                <Check className="h-3.5 w-3.5" />
+                Added
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onAddQuestionFromVagueTerm(popover.term)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9] transition hover:bg-[#3E1018]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add to Questions
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <footer className="flex flex-wrap items-center gap-3 border-t border-[#E7DEC9] bg-[#F6F1E9]/70 px-4 py-2.5 text-xs text-[#62564E]">
         <span className="inline-flex items-center gap-1.5">
@@ -232,7 +437,7 @@ export function SourceHighlighter({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#FDF1DC] border border-[#C9832B]" />
-          Vague phrase
+          Vague phrase (click to clarify)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#5B1A24]" />
@@ -255,7 +460,13 @@ export function SourceHighlighter({
                 <button
                   key={`${item.span[0]}-${item.span[1]}-${idx}`}
                   type="button"
-                  onClick={() => onSelectVagueTerm(item)}
+                  data-vague-trigger="true"
+                  onMouseEnter={() => onHoverSpan(item.span)}
+                  onMouseLeave={() => onHoverSpan(null)}
+                  onClick={() => {
+                    onSelectVagueTerm(item);
+                    openPopoverForTerm(item);
+                  }}
                   title={item.prompt}
                   className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                     isSelected

@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardList,
   Cpu,
   Gauge,
   ShieldAlert,
@@ -20,6 +21,7 @@ interface GuardrailBarProps {
   fallbackReason?: FallbackReason;
   wasmResult: WasmVerificationResult;
   readiness: ReadinessOutput;
+  onOpenAuditDrawer: () => void;
 }
 
 function describeFallbackReason(reason?: FallbackReason): string {
@@ -51,6 +53,7 @@ export function GuardrailBar({
   fallbackReason,
   wasmResult,
   readiness,
+  onOpenAuditDrawer,
 }: GuardrailBarProps) {
   const { verification, vagueScan, executionMs } = wasmResult;
   const { summary } = verification;
@@ -80,7 +83,11 @@ export function GuardrailBar({
             Readiness {readiness.score}%
           </span>
           <span
-            title={mode === "fallback" ? describeFallbackReason(fallbackReason) : `Live AI model: ${model}`}
+            title={
+              mode === "fallback"
+                ? describeFallbackReason(fallbackReason)
+                : `Live AI model: ${model}`
+            }
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
               mode === "fallback"
                 ? "border-[#D8B480] bg-[#FDF1DC] text-[#7A4106]"
@@ -93,7 +100,7 @@ export function GuardrailBar({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs sm:text-[13px]">
+        <div className="flex flex-wrap items-center gap-3 text-xs sm:gap-4 sm:text-[13px]">
           <div className="flex items-center gap-1.5 text-[#184B2E]">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>
@@ -125,6 +132,15 @@ export function GuardrailBar({
               {summary.downgraded_count === 1 ? "item" : "items"} downgraded
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenAuditDrawer}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA] px-2.5 py-1 text-xs font-semibold text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+          >
+            <ClipboardList className="h-3.5 w-3.5 text-[#5B1A24]" />
+            Audit Log
+          </button>
         </div>
       </div>
     </section>

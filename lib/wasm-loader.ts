@@ -103,3 +103,80 @@ export async function computeLiveReadiness(
   );
   return parseWasmJson<ReadinessOutput>(raw);
 }
+
+export interface GuardrailSelfTestResult {
+  verification: VerificationOutput;
+  executionMs: number;
+}
+
+function buildSyntheticParaphrase(originalText: string): {
+  verbatimQuote: string;
+  paraphraseQuote: string;
+} {
+  const trimmed = originalText.trim();
+  const firstClause =
+    trimmed
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map((s) => s.trim())
+      .find((s) => s.length >= 12) ?? trimmed.slice(0, 40);
+
+  const words = firstClause.split(/\s+/).filter(Boolean);
+  const verbatimQuote =
+    words.length >= 4 ? words.slice(0, Math.min(6, words.length)).join(" ") : firstClause;
+
+  const significant = trimmed
+    .replace(/[^\w\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4)
+    .slice(0, 3);
+
+  const paraphraseQuote =
+    significant.length >= 2
+      ? `${significant.join(" ")} workflow`
+      : "custom enterprise dashboard workflow";
+
+  return { verbatimQuote, paraphraseQuote };
+}
+
+export async function runGuardrailSelfTest(
+  originalText: string
+): Promise<GuardrailSelfTestResult> {
+  const mod = await loadVerbaWasm();
+  const { verbatimQuote, paraphraseQuote } = buildSyntheticParaphrase(originalText);
+
+  const syntheticDraft = {
+    requirements: [
+      {
+        title: "Verbatim source phrase (Control)",
+        category: "Self-Test",
+        status: "Confirmed",
+        quote: verbatimQuote,
+        note: "Synthetic control item using an exact substring from the message.",
+      },
+      {
+        title: "Paraphrased scope claim (Overlap test)",
+        category: "Self-Test",
+        status: "Confirmed",
+        quote: paraphraseQuote,
+        note: "Synthetic paraphrase combining source words with an unstated word.",
+      },
+      {
+        title: "Approved $18,000 contract budget (Hallucination test)",
+        category: "Self-Test",
+        status: "Confirmed",
+        quote: "Budget approved at $18,000 with signed contract",
+        note: "Completely invented claim not present in the original message.",
+      },
+    ],
+  };
+
+  const start = performance.now();
+  const raw = mod.verify_extraction(
+    originalText,
+    JSON.stringify(syntheticDraft)
+  );
+  const executionMs = Number((performance.now() - start).toFixed(2));
+  const verification = parseWasmJson<VerificationOutput>(raw);
+
+  return { verification, executionMs };
+}
