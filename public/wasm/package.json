@@ -1,0 +1,16 @@
+{
+  "name": "verba-core",
+  "type": "module",
+  "description": "Deterministic Rust/WASM verification guardrail and ambiguity scanner for Verba",
+  "version": "0.1.0",
+  "files": [
+    "verba_core_bg.wasm",
+    "verba_core.js",
+    "verba_core.d.ts"
+  ],
+  "main": "verba_core.js",
+  "types": "verba_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --verba-paper: #f6f1e9;
+  --verba-paper-alt: #efe7da;
+  --verba-sheet: #fffdf9;
+  --verba-border: #dfd3c0;
+  --verba-ink: #1f1b18;
+  --verba-ink-muted: #62564e;
+  --verba-maroon: #5b1a24;
+  --verba-maroon-deep: #3e1018;
+  --verba-maroon-soft: #f7eaec;
+  --verba-font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
+  --verba-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --verba-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html,
+body {
+  background-color: var(--verba-paper);
+  color: var(--verba-ink);
+  font-family: var(--verba-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: var(--verba-font-serif);
+}
+
+.font-mono-telemetry {
+  font-family: var(--verba-font-mono);
+}
+
+@keyframes verba-pulse-highlight {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(91, 26, 36, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(91, 26, 36, 0.22);
+  }
+}
+
+.highlight-active {
+  animation: verba-pulse-highlight 1.3s ease-in-out 2;
+}
