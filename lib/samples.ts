@@ -8,6 +8,7 @@ export interface SampleRequest {
   label: string;
   channel: string;
   badge: string;
+  warningLabel: string;
   metaTag: string;
   snippet: string;
   signals: SampleSignal[];
@@ -28,6 +29,7 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     label: "Vague WhatsApp Message",
     channel: "WhatsApp",
     badge: "WhatsApp",
+    warningLabel: "10 vague terms",
     metaTag: "WhatsApp · Dental clinic · Subjective terms",
     snippet: "“Hey! We need a modern, clean website for our dental clinic ASAP...”",
     signals: [
@@ -43,6 +45,7 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     label: "Rushed Startup Email",
     channel: "Email",
     badge: "Startup Email",
+    warningLabel: "5 vague terms",
     metaTag: "Startup email · SaaS · Missing ownership",
     snippet: "“Launching our B2B invoice tool... figure out copy along the way.”",
     signals: [
@@ -58,6 +61,7 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     label: "Incomplete Freelance Brief",
     channel: "Project Note",
     badge: "Agency Brief",
+    warningLabel: "6 vague terms",
     metaTag: "Agency brief · Vague scope · Missing sign-off",
     snippet: "“Looking for an affordable redesign... nice, modern aesthetic like Blue Bottle...”",
     signals: [
@@ -73,6 +77,7 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     label: "Messy WhatsApp + ₹ Budget",
     channel: "WhatsApp Export",
     badge: "WhatsApp · ₹45k",
+    warningLabel: "6 vague · 1 conflict",
     metaTag: "WhatsApp · ₹45k · Timeline conflict",
     snippet: "“Live next Friday, though honestly flexible on launch date if copy takes longer.”",
     signals: [

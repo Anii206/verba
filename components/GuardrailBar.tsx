@@ -70,7 +70,7 @@ export function GuardrailBar({
   return (
     <section
       aria-label="Rust/WASM Guardrail Readout"
-      className="verba-obsidian-surface verba-fade-in rounded-[24px] border border-white/[0.08] bg-[#11131D] px-4 py-3 text-[#FFFFFF] shadow-[0_8px_28px_-10px_rgba(17,19,29,0.32)] sm:px-5"
+      className="verba-obsidian-surface verba-fade-in rounded-[24px] border border-white/[0.08] bg-[#11131D] px-5 py-3.5 text-[#FFFFFF] shadow-[0_8px_28px_-10px_rgba(17,19,29,0.32)] sm:px-6"
     >
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
         {/* Left Group: Obsidian Integrity & Readiness Summary */}

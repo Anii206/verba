@@ -305,7 +305,7 @@ export function SourceHighlighter({
       aria-label="Pinned Original Client Message"
       className="verba-sheet relative flex flex-col overflow-hidden rounded-[24px]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-5 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-4 sm:px-7">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-[#11131D]" />
           <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D]">
@@ -324,7 +324,7 @@ export function SourceHighlighter({
         )}
       </header>
 
-      <div className="verba-scroll max-h-[420px] overflow-y-auto px-5 py-4 text-[15px] leading-[1.85] text-[#11131D] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[calc(100vh-14.5rem)]">
+      <div className="verba-scroll max-h-[420px] overflow-y-auto px-6 py-5 text-[15px] leading-[1.9] text-[#11131D] whitespace-pre-wrap break-words [overflow-wrap:anywhere] sm:px-7 lg:max-h-[calc(100vh-14.5rem)]">
         <div className="border-l-[2px] border-[#11131D]/15 pl-4">
         {segments.map((seg, idx) => {
           const sectionStart =
@@ -512,23 +512,23 @@ export function SourceHighlighter({
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-3 border-t border-black/[0.06] bg-[#F6F6F8] px-5 py-2.5 text-xs text-[#6B7280]">
+      <footer className="flex flex-wrap items-center gap-4 border-t border-black/[0.06] bg-[#F6F6F8] px-6 py-3 text-xs text-[#6B7280] sm:px-7">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
+          <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
           Verified quote
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#F5A623]" />
-          Vague phrase (click to clarify)
+          <span className="h-2 w-2 rounded-full bg-[#F5A623]" />
+          Vague phrase
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#11131D]" />
-          Selected span
+          <span className="h-2 w-2 rounded-full bg-[#11131D]" />
+          Selected
         </span>
       </footer>
 
       {contradictions.length > 0 && (
-        <div className="border-t border-black/[0.06] bg-[#FFF1F2]/75 px-5 py-3.5">
+        <div className="border-t border-black/[0.06] bg-[#FFF1F2]/75 px-6 py-4 sm:px-7">
           <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9F1239]">
             <GitCompareArrows className="h-3.5 w-3.5 text-[#E11D48]" />
             Internal Contradictions ({contradictions.length})
@@ -630,7 +630,7 @@ export function SourceHighlighter({
       )}
 
       {vagueTerms.length > 0 && (
-        <div className="border-t border-black/[0.06] bg-[#FFFFFF] px-5 py-3.5">
+        <div className="border-t border-black/[0.06] bg-[#FFFFFF] px-6 py-4 sm:px-7">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D]">
             <AlertTriangle className="h-3.5 w-3.5 text-[#F5A623]" />
             Rust Vague-Term Scanner ({vagueTerms.length})

@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   FolderOpen,
-  Link2,
   Loader2,
   Lock,
   MessageSquarePlus,
@@ -98,17 +97,6 @@ function toEditableQuestions(
     reason: q.reason,
     answered: false,
   }));
-}
-
-function statusPillClasses(status: VerifiedRequirement["status"]): string {
-  switch (status) {
-    case "Confirmed":
-      return "bg-[#ECFDF5] text-[#065F46]";
-    case "Unclear":
-      return "bg-[#FEF9EC] text-[#9A6300]";
-    case "Missing":
-      return "bg-[#FFF1F2] text-[#9F1239]";
-  }
 }
 
 export function VerbaWorkspace() {
@@ -944,14 +932,10 @@ export function VerbaWorkspace() {
                 <span
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isWasmReady ? "bg-[#16A34A]" : "bg-[#F5A623]"
+                    isWasmReady ? "bg-[#22C55E]" : "bg-[#F5A623]"
                   }`}
                 />
-                <span>
-                  {isWasmReady
-                    ? "verba-core.wasm · local"
-                    : "verba-core.wasm · init"}
-                </span>
+                <span>verba-core.wasm</span>
               </span>
 
               <button
@@ -1013,11 +997,17 @@ export function VerbaWorkspace() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl space-y-3.5 px-4 py-3.5 sm:px-6 lg:px-8">
+        <main
+          className={
+            hasResult
+              ? "mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"
+              : "mx-auto max-w-[780px] px-5 pt-12 pb-20 sm:px-6"
+          }
+        >
         {/* Editorial Two-Tone Intro (only on landing) */}
         {!hasResult && (
-          <section aria-label="Value Proposition" className="max-w-3xl">
-            <h2 className="text-[1.55rem] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[1.95rem]">
+          <section aria-label="Value Proposition" className="mb-8 max-w-2xl">
+            <h2 className="text-[1.75rem] font-semibold leading-[1.18] tracking-[-0.03em] sm:text-[2.15rem]">
               <span className="block text-[#11131D]">
                 Turn messy client messages
               </span>
@@ -1033,7 +1023,7 @@ export function VerbaWorkspace() {
         {hasResult && !isComposerExpanded ? (
           <section
             aria-label="Client Request Preview"
-            className="verba-sheet flex items-center justify-between gap-3 rounded-[20px] px-4 py-2.5"
+            className="verba-sheet flex items-center justify-between gap-3 rounded-[20px] px-5 py-3"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="shrink-0 rounded-full bg-[#F2F3F6] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#11131D]">
@@ -1056,30 +1046,19 @@ export function VerbaWorkspace() {
         ) : (
           <section
             aria-label="Client Request Input"
-            className="verba-sheet overflow-hidden rounded-[26px]"
+            className="verba-sheet rounded-[28px] p-6 sm:p-7"
           >
-            {/* Sculpted Composer Header Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-5 py-3">
-              <div className="flex items-center gap-2.5">
-                <label
-                  htmlFor="client-message-input"
-                  className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#11131D]"
-                >
-                  Client Message
-                </label>
-                <span className="hidden items-center gap-1.5 rounded-full bg-[#F2F3F6] px-2.5 py-0.5 font-mono-telemetry text-[10px] font-medium text-[#6B7280] sm:inline-flex">
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isWasmReady ? "bg-[#16A34A]" : "bg-[#F5A623]"
-                    }`}
-                  />
-                  {isWasmReady ? "WASM Local Ready" : "WASM Loading"}
-                </span>
-              </div>
+            {/* Minimal Top Row */}
+            <div className="mb-3.5 flex items-center justify-between gap-3">
+              <label
+                htmlFor="client-message-input"
+                className="text-xs font-medium text-[#6B7280]"
+              >
+                Client message
+              </label>
 
               <div className="flex items-center gap-3">
-                <span className="rounded-full bg-[#F2F3F6] px-2.5 py-0.5 font-mono-telemetry text-[11px] font-medium text-[#6B7280]">
+                <span className="font-mono-telemetry text-xs text-[#9CA3AF]">
                   {inputText.length.toLocaleString()} /{" "}
                   {MAX_INPUT_CHARS.toLocaleString()}
                 </span>
@@ -1095,285 +1074,233 @@ export function VerbaWorkspace() {
               </div>
             </div>
 
-            <div className="space-y-3 p-4 sm:px-5 sm:py-4">
-              <textarea
-                id="client-message-input"
-                rows={3}
-                maxLength={MAX_INPUT_CHARS}
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !isAnalyzing) {
-                    e.preventDefault();
-                    handleAnalyze();
-                  }
-                }}
-                placeholder="Paste a WhatsApp message, email, or messy project note here..."
-                className="verba-scroll verba-interactive w-full rounded-[18px] border border-black/[0.06] bg-[#F6F6F8] p-3.5 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none"
-              />
+            <textarea
+              id="client-message-input"
+              rows={5}
+              maxLength={MAX_INPUT_CHARS}
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !isAnalyzing) {
+                  e.preventDefault();
+                  handleAnalyze();
+                }
+              }}
+              placeholder="Paste a WhatsApp message, email, or messy project note here..."
+              className="verba-scroll verba-interactive min-h-[156px] w-full rounded-[18px] border border-black/[0.06] bg-[#F7F8FA] p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none sm:p-5"
+            />
 
-              {/* Sculpted Sample Cards (2x2 Grid) + Primary Obsidian CTA */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6B7280]">
-                    Annotated Samples — click to load &amp; verify
-                  </span>
-                </div>
+            {/* Clean Bottom Action Bar */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-[#6B7280]">
+                Stateless · Verified locally in browser
+              </span>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {SAMPLE_REQUESTS.map((sample) => {
-                    const isSelected =
-                      activeSampleId === sample.id ||
-                      (inputText.trim().length > 0 &&
-                        inputText.trim() === sample.text.trim());
-                    const isFeatured = sample.id === "whatsapp";
-                    return (
-                      <button
-                        key={sample.id}
-                        type="button"
-                        disabled={isAnalyzing}
-                        onClick={() => handleAnalyze(sample.text, sample.id)}
-                        title={sample.summary}
-                        className={`verba-interactive group relative flex cursor-pointer items-end justify-between gap-3 rounded-[22px] px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
-                          isSelected
-                            ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
-                            : isFeatured
-                            ? "border border-black/[0.05] bg-[#F2F3F6] text-[#11131D] hover:-translate-y-[1px] hover:bg-[#EAECEF]"
-                            : "border border-black/[0.06] bg-[#FFFFFF] text-[#11131D] hover:-translate-y-[1px] hover:border-black/[0.12] hover:shadow-[0_6px_20px_-8px_rgba(17,19,29,0.1)]"
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono-telemetry text-[10px] font-semibold uppercase tracking-wider ${
-                                isSelected
-                                  ? "bg-white/15 text-[#FFFFFF]"
-                                  : isFeatured
-                                  ? "bg-[#FFFFFF] text-[#11131D]"
-                                  : "bg-[#F2F3F6] text-[#6B7280]"
-                              }`}
-                            >
-                              {sample.badge}
-                            </span>
-                            {sample.signals.map((sig) => (
-                              <span
-                                key={sig.label}
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono-telemetry text-[10px] font-medium ${
-                                  isSelected
-                                    ? "bg-white/10 text-[#E5E7EB]"
-                                    : isFeatured
-                                    ? "bg-[#FFFFFF]/80 text-[#6B7280]"
-                                    : "bg-[#F2F3F6] text-[#6B7280]"
-                                }`}
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    sig.tone === "maroon"
-                                      ? "bg-[#E11D48]"
-                                      : sig.tone === "amber"
-                                      ? "bg-[#F5A623]"
-                                      : "bg-[#9CA3AF]"
-                                  }`}
-                                />
-                                {sig.label}
-                              </span>
-                            ))}
-                          </div>
+              <div className="flex items-center gap-3">
+                <span className="hidden items-center gap-1 text-[11px] text-[#9CA3AF] sm:inline-flex">
+                  <kbd className="rounded-full bg-[#F2F3F6] px-2.5 py-0.5 font-mono-telemetry text-[10px] font-semibold text-[#6B7280]">
+                    Ctrl ↵
+                  </kbd>
+                </span>
 
-                          <div
-                            className={`truncate text-sm font-semibold tracking-[-0.01em] ${
-                              isSelected ? "text-[#FFFFFF]" : "text-[#11131D]"
-                            }`}
-                          >
-                            {sample.label}
-                          </div>
-                          <div
-                            className={`truncate text-xs italic ${
-                              isSelected ? "text-[#D1D5DB]" : "text-[#6B7280]"
-                            }`}
-                          >
-                            {sample.snippet}
-                          </div>
-                        </div>
-
-                        <span
-                          aria-hidden="true"
-                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-hover:scale-105 ${
-                            isSelected
-                              ? "bg-[#FFFFFF] text-[#11131D]"
-                              : "bg-[#11131D] text-[#FFFFFF]"
-                          }`}
-                        >
-                          {isSelected ? (
-                            <Check className="h-4 w-4" />
-                          ) : (
-                            <ArrowUpRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                          )}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-3 pt-0.5">
-                  <span className="hidden items-center gap-1 text-[11px] text-[#9CA3AF] sm:inline-flex">
-                    <kbd className="rounded-full bg-[#F2F3F6] px-2.5 py-0.5 font-mono-telemetry text-[10px] font-semibold text-[#6B7280]">
-                      Ctrl ↵
-                    </kbd>
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={isAnalyzing}
-                    onClick={() => handleAnalyze()}
-                    className="verba-cta-primary verba-interactive inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isAnalyzing ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Verifying...
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck className="h-4 w-4 text-[#F5A623]" />
-                        <span>Verify &amp; Extract Brief</span>
-                        <ArrowUpRight className="h-4 w-4 opacity-80" />
-                      </>
-                    )}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  onClick={() => handleAnalyze()}
+                  className="verba-cta-primary verba-interactive inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Verifying...
+                    </>
+                  ) : (
+                    <>
+                      <span>Verify &amp; Extract Brief</span>
+                      <ArrowUpRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
               </div>
+            </div>
 
-              {isAnalyzing && (
-                <div
-                  aria-live="polite"
-                  className="verba-fade-in flex flex-wrap items-center gap-2 rounded-[16px] bg-[#F2F3F6] px-3.5 py-2.5 text-xs"
-                >
-                  {(
-                    [
-                      { step: 1, label: "1. Extracting structured draft" },
-                      { step: 2, label: "2. Validating JSON schema" },
-                      {
-                        step: 3,
-                        label:
-                          "3. Auditing quotes, numbers & conflicts in Rust/WASM",
-                      },
-                    ] as const
-                  ).map(({ step, label }, idx) => {
-                    const active = pipelineStage === step;
-                    const done = pipelineStage > step;
-                    return (
-                      <div key={step} className="flex items-center gap-2">
-                        {idx > 0 && (
-                          <span className="text-[#9CA3AF]" aria-hidden="true">
-                            →
-                          </span>
-                        )}
-                        <span
-                          className={
-                            active
-                              ? "font-semibold text-[#11131D]"
-                              : done
-                              ? "font-medium text-[#065F46]"
-                              : "text-[#6B7280]"
-                          }
-                        >
-                          {label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="flex items-center gap-2 rounded-[16px] border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2.5 text-sm text-[#9F1239]"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48]" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              {/* Integrated Obsidian Local Rust Pre-Scan Strip */}
+            {isAnalyzing && (
               <div
                 aria-live="polite"
-                className="verba-obsidian-surface flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[#11131D] px-4 py-2.5 text-[11px] text-[#D1D5DB]"
+                className="verba-fade-in mt-4 flex flex-wrap items-center gap-2 rounded-[16px] bg-[#F2F3F6] px-4 py-2.5 text-xs"
               >
-                {preflightState ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#FFFFFF]">
-                        Local Rust Pre-Scan
-                      </span>
-                      <span className="text-[#6B7280]" aria-hidden="true">
-                        ·
-                      </span>
-                      {preflightState.scan.vague_count === 0 &&
-                      preflightState.scan.contradiction_count === 0 ? (
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[#ECFDF5]">
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 rounded-full bg-[#22C55E]"
-                          />
-                          No vague phrases or conflicts detected
+                {(
+                  [
+                    { step: 1, label: "1. Extracting structured draft" },
+                    { step: 2, label: "2. Validating JSON schema" },
+                    {
+                      step: 3,
+                      label:
+                        "3. Auditing quotes, numbers & conflicts in Rust/WASM",
+                    },
+                  ] as const
+                ).map(({ step, label }, idx) => {
+                  const active = pipelineStage === step;
+                  const done = pipelineStage > step;
+                  return (
+                    <div key={step} className="flex items-center gap-2">
+                      {idx > 0 && (
+                        <span className="text-[#9CA3AF]" aria-hidden="true">
+                          →
                         </span>
-                      ) : (
-                        <>
-                          {preflightState.scan.vague_count > 0 && (
-                            <span className="inline-flex items-center gap-1.5 font-medium text-[#FEF9EC]">
-                              <span
-                                aria-hidden="true"
-                                className="h-2 w-2 rounded-full bg-[#F5A623]"
-                              />
-                              {preflightState.scan.vague_count} vague{" "}
-                              {preflightState.scan.vague_count === 1
-                                ? "phrase"
-                                : "phrases"}
-                            </span>
-                          )}
-                          {preflightState.scan.contradiction_count > 0 && (
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFF1F2]">
-                              <span
-                                aria-hidden="true"
-                                className="h-2 w-2 rounded-full bg-[#E11D48]"
-                              />
-                              {preflightState.scan.contradiction_count}{" "}
-                              {preflightState.scan.conflict_categories.join(
-                                " & "
-                              )}{" "}
-                              {preflightState.scan.contradiction_count === 1
-                                ? "conflict"
-                                : "conflicts"}
-                            </span>
-                          )}
-                        </>
                       )}
+                      <span
+                        className={
+                          active
+                            ? "font-semibold text-[#11131D]"
+                            : done
+                            ? "font-medium text-[#065F46]"
+                            : "text-[#6B7280]"
+                        }
+                      >
+                        {label}
+                      </span>
                     </div>
-                    <span className="font-mono-telemetry font-medium text-[#FFFFFF]">
-                      {preflightState.executionMs.toFixed(2)} ms
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#9CA3AF]">
+                  );
+                })}
+              </div>
+            )}
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="mt-4 flex items-center gap-2 rounded-[16px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48]" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* Dynamic Local Rust Pre-Scan Strip (only rendered when >= 15 chars entered) */}
+            {preflightState && (
+              <div
+                aria-live="polite"
+                className="verba-obsidian-surface verba-fade-in mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-[#11131D] px-4 py-2.5 text-[11px] text-[#D1D5DB]"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-[#FFFFFF]">
+                    Local Rust Pre-Scan
+                  </span>
+                  <span className="text-[#6B7280]" aria-hidden="true">
+                    ·
+                  </span>
+                  {preflightState.scan.vague_count === 0 &&
+                  preflightState.scan.contradiction_count === 0 ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#ECFDF5]">
                       <span
                         aria-hidden="true"
                         className="h-2 w-2 rounded-full bg-[#22C55E]"
                       />
-                      <strong className="font-semibold text-[#FFFFFF]">
-                        Local Rust Pre-Scan
-                      </strong>{" "}
-                      · Instant &lt;1 ms ambiguity &amp; conflict check as you type
+                      No vague phrases or conflicts detected
                     </span>
-                    <span className="font-mono-telemetry text-[#9CA3AF]">
-                      Ready
-                    </span>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      {preflightState.scan.vague_count > 0 && (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-[#FEF9EC]">
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 rounded-full bg-[#F5A623]"
+                          />
+                          {preflightState.scan.vague_count} vague{" "}
+                          {preflightState.scan.vague_count === 1
+                            ? "phrase"
+                            : "phrases"}
+                        </span>
+                      )}
+                      {preflightState.scan.contradiction_count > 0 && (
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFF1F2]">
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 rounded-full bg-[#E11D48]"
+                          />
+                          {preflightState.scan.contradiction_count}{" "}
+                          {preflightState.scan.conflict_categories.join(" & ")}{" "}
+                          {preflightState.scan.contradiction_count === 1
+                            ? "conflict"
+                            : "conflicts"}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                <span className="font-mono-telemetry font-medium text-[#FFFFFF]">
+                  {preflightState.executionMs.toFixed(2)} ms
+                </span>
               </div>
+            )}
+          </section>
+        )}
+
+        {/* Airy Sample Cards Section (Outside Composer) */}
+        {!hasResult && !isAnalyzing && (
+          <section aria-label="Quick Samples" className="mt-10">
+            <h3 className="mb-4 text-sm font-medium text-[#6B7280]">
+              Try a sample
+            </h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {SAMPLE_REQUESTS.map((sample) => {
+                const isSelected =
+                  activeSampleId === sample.id ||
+                  (inputText.trim().length > 0 &&
+                    inputText.trim() === sample.text.trim());
+                return (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() => handleAnalyze(sample.text, sample.id)}
+                    title={sample.summary}
+                    className={`verba-interactive group flex cursor-pointer items-center justify-between gap-4 rounded-[22px] p-5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
+                      isSelected
+                        ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
+                        : "verba-sheet text-[#11131D] hover:-translate-y-[1px] hover:border-black/[0.12] hover:shadow-[0_6px_20px_-8px_rgba(17,19,29,0.1)]"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`truncate text-[15px] font-semibold tracking-[-0.01em] ${
+                          isSelected ? "text-[#FFFFFF]" : "text-[#11131D]"
+                        }`}
+                      >
+                        {sample.label}
+                      </div>
+                      <div
+                        className={`mt-1 flex items-center gap-1.5 truncate text-[13px] ${
+                          isSelected ? "text-[#D1D5DB]" : "text-[#6B7280]"
+                        }`}
+                      >
+                        <span>{sample.badge}</span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5A623]"
+                        />
+                        <span className="truncate">{sample.warningLabel}</span>
+                      </div>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-hover:scale-105 ${
+                        isSelected
+                          ? "bg-[#FFFFFF] text-[#11131D]"
+                          : "bg-[#11131D] text-[#FFFFFF]"
+                      }`}
+                    >
+                      {isSelected ? (
+                        <Check className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </section>
         )}
@@ -1381,7 +1308,7 @@ export function VerbaWorkspace() {
         {importError && (
           <div
             role="alert"
-            className="verba-fade-in flex items-center justify-between gap-2 rounded-[20px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239]"
+            className="verba-fade-in mt-6 flex items-center justify-between gap-2 rounded-[20px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239]"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48]" />
@@ -1401,7 +1328,7 @@ export function VerbaWorkspace() {
         {isAnalyzing && !hasResult && (
           <section
             aria-label="Preparing Verified Workspace"
-            className="verba-fade-in space-y-5"
+            className="verba-fade-in mt-8 space-y-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-[#11131D] px-5 py-3.5">
               <div className="flex items-center gap-2">
@@ -1412,8 +1339,8 @@ export function VerbaWorkspace() {
               <div className="h-7 w-24 rounded-full bg-white/25" />
             </div>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="verba-sheet rounded-[24px] p-5 lg:col-span-5">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+              <div className="verba-sheet rounded-[24px] p-6 sm:p-7 lg:col-span-5">
                 <div className="verba-skeleton-line h-5 w-36 rounded-full" />
                 <div className="mt-4 space-y-2.5 border-l-2 border-black/[0.08] pl-3.5">
                   <div className="verba-skeleton-line h-3.5 w-11/12 rounded-full" />
@@ -1422,8 +1349,8 @@ export function VerbaWorkspace() {
                   <div className="verba-skeleton-line h-3.5 w-9/12 rounded-full" />
                 </div>
               </div>
-              <div className="space-y-4 lg:col-span-7">
-                <div className="verba-sheet rounded-[24px] p-5">
+              <div className="space-y-6 lg:col-span-7">
+                <div className="verba-sheet rounded-[24px] p-6 sm:p-7">
                   <div className="verba-skeleton-line h-5 w-48 rounded-full" />
                   <div className="mt-4 space-y-3">
                     <div className="verba-skeleton-line h-14 w-full rounded-[16px]" />
@@ -1435,68 +1362,47 @@ export function VerbaWorkspace() {
           </section>
         )}
 
-        {/* Clean 01 / 02 / 03 Triptych */}
+        {/* Calm 01 / 02 / 03 Strip (Naturally Below the Fold) */}
         {!hasResult && !isAnalyzing && (
           <section
             aria-label="How Verba works"
-            className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+            className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-3"
           >
-            <div className="verba-sheet flex items-start gap-3.5 rounded-[22px] p-4 sm:p-5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
+            <div className="verba-sheet rounded-[22px] p-6">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
                 01
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#11131D]">
-                    Paste raw request
-                  </h3>
-                  <span className="rounded-full bg-[#F2F3F6] px-2 py-0.5 font-mono-telemetry text-[10px] font-medium text-[#6B7280]">
-                    &lt;1 ms local
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#6B7280]">
-                  Drop in any WhatsApp chat, email, or note—pre-scanned locally
-                  before any API call.
-                </p>
-              </div>
+              <h3 className="mt-3.5 text-sm font-semibold text-[#11131D]">
+                Paste raw request
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280]">
+                Drop in any WhatsApp chat, email, or note—pre-scanned locally
+                before any API call.
+              </p>
             </div>
-            <div className="flex items-start gap-3.5 rounded-[22px] border border-black/[0.05] bg-[#F2F3F6] p-4 sm:p-5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
+            <div className="rounded-[22px] border border-black/[0.05] bg-[#F2F3F6] p-6">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
                 02
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#11131D]">
-                    Extract structured draft
-                  </h3>
-                  <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 font-mono-telemetry text-[10px] font-medium text-[#6B7280]">
-                    Zod + LLM
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#6B7280]">
-                  Separates confirmed requirements, unstated TBC fields, and
-                  blocking client questions.
-                </p>
-              </div>
+              <h3 className="mt-3.5 text-sm font-semibold text-[#11131D]">
+                Extract structured draft
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280]">
+                Separates confirmed requirements, unstated TBC fields, and
+                blocking client questions.
+              </p>
             </div>
-            <div className="verba-sheet flex items-start gap-3.5 rounded-[22px] p-4 sm:p-5">
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
+            <div className="verba-sheet rounded-[22px] p-6">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
                 03
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#11131D]">
-                    Rust/WASM verifies quotes
-                  </h3>
-                  <span className="rounded-full bg-[#F2F3F6] px-2 py-0.5 font-mono-telemetry text-[10px] font-medium text-[#6B7280]">
-                    SHA-256 Seal
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#6B7280]">
-                  Downgrades ungrounded claims, pins UTF-16 spans, and seals
-                  portable snapshots.
-                </p>
-              </div>
+              <h3 className="mt-3.5 text-sm font-semibold text-[#11131D]">
+                Rust/WASM verifies quotes
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280]">
+                Downgrades ungrounded claims, pins UTF-16 spans, and seals
+                portable snapshots.
+              </p>
             </div>
           </section>
         )}
@@ -1869,7 +1775,7 @@ export function VerbaWorkspace() {
               })}
             </div>
 
-            <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+            <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
               {/* Left Column: Pinned Original Message */}
               <div
                 className={`verba-fade-in verba-stagger-1 lg:col-span-5 lg:sticky lg:top-6 ${
@@ -1918,7 +1824,7 @@ export function VerbaWorkspace() {
                     aria-label="Verified Requirements Breakdown"
                     className="verba-sheet verba-fade-in verba-stagger-2 overflow-hidden rounded-[24px]"
                   >
-                    <header className="space-y-3 border-b border-black/[0.06] bg-[#FFFFFF] px-5 py-4">
+                    <header className="space-y-3 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-5 sm:px-7">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D]">
                           Extracted Requirements
@@ -2019,7 +1925,7 @@ export function VerbaWorkspace() {
 
                       if (filteredReqs.length === 0) {
                         return (
-                          <div className="px-4 py-8 text-center text-sm text-[#6B7280]">
+                          <div className="px-6 py-10 text-center text-sm text-[#6B7280]">
                             No requirements match the{" "}
                             <span className="font-semibold text-[#11131D]">
                               {reqFilter}
@@ -2030,7 +1936,7 @@ export function VerbaWorkspace() {
                       }
 
                       return (
-                        <ul className="space-y-2.5 bg-[#F6F6F8] p-4">
+                        <ul className="space-y-3 bg-[#F6F6F8] p-5 sm:p-6">
                           {filteredReqs.map(({ req, idx }) => {
                             const clickable = Boolean(req.span);
                             const isSelected =
@@ -2065,7 +1971,7 @@ export function VerbaWorkspace() {
                                 onMouseLeave={() => {
                                   if (req.span) setHoveredSpan(null);
                                 }}
-                                className={`verba-interactive rounded-[20px] p-4 sm:px-5 ${
+                                className={`verba-interactive rounded-[22px] p-5 sm:p-6 ${
                                   isSelected
                                     ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
                                     : isHovered
@@ -2073,46 +1979,36 @@ export function VerbaWorkspace() {
                                     : "border border-black/[0.06] bg-[#FFFFFF] shadow-[0_2px_10px_-4px_rgba(17,19,29,0.05)]"
                                 }`}
                               >
-                                <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start justify-between gap-4">
                                   <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5">
+                                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em]">
                                       <span
-                                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] ${
+                                        aria-hidden="true"
+                                        className={`h-2 w-2 rounded-full ${dotColor}`}
+                                      />
+                                      <span
+                                        className={
                                           isSelected
-                                            ? "bg-white/15 text-[#E5E7EB]"
-                                            : "bg-[#F2F3F6] text-[#6B7280]"
-                                        }`}
+                                            ? "text-[#D1D5DB]"
+                                            : "text-[#6B7280]"
+                                        }
                                       >
                                         {req.category}
                                       </span>
                                       {req.downgraded_by_guardrail && (
-                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-2.5 py-0.5 text-[10px] font-semibold text-[#FFFFFF]">
-                                          <ShieldAlert className="h-3 w-3" />
-                                          Downgraded from {req.original_status}
+                                        <span className="text-[#FB7185]">
+                                          · Downgraded
                                         </span>
                                       )}
                                       {req.numeric_mismatch && (
-                                        <span className="inline-flex items-center rounded-full bg-[#FFF1F2] px-2.5 py-0.5 text-[10px] font-semibold text-[#9F1239]">
-                                          Ungrounded number
+                                        <span className="text-[#FB7185]">
+                                          · Ungrounded number
                                         </span>
                                       )}
-                                      <span
-                                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                          isSelected
-                                            ? "bg-white/15 text-[#FFFFFF]"
-                                            : statusPillClasses(req.status)
-                                        }`}
-                                      >
-                                        <span
-                                          aria-hidden="true"
-                                          className={`h-1.5 w-1.5 rounded-full ${dotColor}`}
-                                        />
-                                        {req.status}
-                                      </span>
                                     </div>
 
                                     <h3
-                                      className={`mt-2 text-[15.5px] font-semibold tracking-[-0.01em] ${
+                                      className={`mt-1.5 text-[15.5px] font-semibold tracking-[-0.01em] ${
                                         isSelected
                                           ? "text-[#FFFFFF]"
                                           : "text-[#11131D]"
@@ -2123,7 +2019,7 @@ export function VerbaWorkspace() {
 
                                     {req.note && (
                                       <p
-                                        className={`mt-1 text-sm ${
+                                        className={`mt-1 text-sm leading-relaxed ${
                                           isSelected
                                             ? "text-[#D1D5DB]"
                                             : "text-[#6B7280]"
@@ -2141,7 +2037,7 @@ export function VerbaWorkspace() {
                                     )}
 
                                     {req.quote && (
-                                      <div className="mt-2.5">
+                                      <div className="mt-2.5 flex flex-wrap items-baseline gap-2 text-xs">
                                         {clickable && req.span ? (
                                           <button
                                             type="button"
@@ -2156,22 +2052,27 @@ export function VerbaWorkspace() {
                                                 reqIndex: idx,
                                               })
                                             }
-                                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-left text-xs transition ${
+                                            className={`inline-flex cursor-pointer items-baseline gap-2 text-left transition ${
                                               isSelected
-                                                ? "bg-white/15 text-[#D1D5DB] hover:bg-white/25 hover:text-[#FFFFFF]"
-                                                : "bg-[#F2F3F6] text-[#11131D] hover:bg-[#E5E7EB]"
+                                                ? "text-[#D1D5DB] hover:text-[#FFFFFF]"
+                                                : "text-[#6B7280] hover:text-[#11131D]"
                                             }`}
                                           >
-                                            <Link2 className="h-3.5 w-3.5 shrink-0" />
                                             <span className="italic">
                                               &ldquo;{req.quote}&rdquo;
                                             </span>
-                                            <span className="ml-1 font-mono-telemetry text-[10px] opacity-75">
+                                            <span
+                                              className={`shrink-0 font-mono-telemetry text-[11px] ${
+                                                isSelected
+                                                  ? "text-[#9CA3AF]"
+                                                  : "text-[#9CA3AF]"
+                                              }`}
+                                            >
                                               [{req.span[0]}:{req.span[1]}]
                                             </span>
                                           </button>
                                         ) : (
-                                          <span className="inline-block rounded-full border border-dashed border-[#FECDD3] bg-[#FFF1F2] px-3 py-1 text-xs italic text-[#9F1239]">
+                                          <span className="text-xs italic text-[#9F1239]">
                                             Unverified quote: &ldquo;{req.quote}
                                             &rdquo;
                                           </span>
@@ -2195,7 +2096,7 @@ export function VerbaWorkspace() {
                                           reqIndex: idx,
                                         })
                                       }
-                                      className={`verba-interactive inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full ${
+                                      className={`verba-interactive inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full ${
                                         isSelected
                                           ? "bg-[#FFFFFF] text-[#11131D]"
                                           : "bg-[#11131D] text-[#FFFFFF] hover:bg-[#1E2233]"
@@ -2210,9 +2111,9 @@ export function VerbaWorkspace() {
                                   ) : (
                                     <span
                                       aria-hidden="true"
-                                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F2F3F6] text-[#9CA3AF]"
+                                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F3F6] text-[#9CA3AF]"
                                     >
-                                      <Check className="h-3.5 w-3.5" />
+                                      <Check className="h-4 w-4" />
                                     </span>
                                   )}
                                 </div>

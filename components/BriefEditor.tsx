@@ -269,7 +269,7 @@ export function BriefEditor({
       aria-label="Editable Verified Brief"
       className="verba-sheet overflow-hidden rounded-[24px]"
     >
-      <header className="space-y-3 border-b border-black/[0.06] bg-[#FFFFFF] px-5 py-4">
+      <header className="space-y-4 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-5 sm:px-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D]">
             Verified Project Brief
@@ -281,7 +281,7 @@ export function BriefEditor({
         </div>
 
         {/* Grouped Action Toolbar: Share Reply | Document & Integrity */}
-        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-black/[0.06] pt-3 sm:flex-nowrap">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-t border-black/[0.06] pt-3.5 sm:flex-nowrap">
           {/* Group 1: Share Reply */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9CA3AF]">
@@ -455,8 +455,8 @@ export function BriefEditor({
         </div>
       )}
 
-      <div className="space-y-4 p-4 sm:p-5">
-        <div className="grid gap-3.5 sm:grid-cols-2">
+      <div className="space-y-5 p-6 sm:p-7">
+        <div className="grid gap-4 sm:grid-cols-2">
           {SINGLE_FIELDS.map((field) => {
             const val = brief[field.key];
             const unconfirmed = isUnconfirmed(val);
@@ -465,7 +465,7 @@ export function BriefEditor({
             return (
               <div
                 key={field.key}
-                className={`verba-interactive rounded-[20px] p-3.5 ${
+                className={`verba-interactive rounded-[20px] p-4 ${
                   unconfirmed
                     ? "border border-dashed border-[#F5A623]/70 bg-[#F2F3F6]"
                     : "border border-black/[0.06] bg-[#FFFFFF] shadow-[0_2px_10px_-4px_rgba(17,19,29,0.05)]"
@@ -527,7 +527,7 @@ export function BriefEditor({
           })}
         </div>
 
-        <div className="rounded-[20px] bg-[#F2F3F6] p-3.5">
+        <div className="rounded-[20px] bg-[#F2F3F6] p-4 sm:p-5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#11131D]">
               Deliverables Checklist
@@ -728,7 +728,7 @@ export function ClientQuestionsPanel({
       aria-label="Prioritized Client Questions"
       className="verba-sheet overflow-hidden rounded-[24px]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-5 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-4 sm:px-7">
         <div className="flex items-center gap-2">
           <HelpCircle className="h-4 w-4 text-[#11131D]" />
           <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D]">
@@ -778,7 +778,7 @@ export function ClientQuestionsPanel({
           {questions.map((q, idx) => (
             <li
               key={q.id}
-              className={`p-4 transition ${
+              className={`p-5 transition sm:px-7 ${
                 q.answered ? "bg-[#F6F6F8] opacity-70" : ""
               }`}
             >
@@ -887,7 +887,7 @@ export function ClientQuestionsPanel({
       )}
 
       {/* Add Custom Question */}
-      <div className="border-t border-black/[0.06] bg-[#F6F6F8] p-4">
+      <div className="border-t border-black/[0.06] bg-[#F6F6F8] px-6 py-4 sm:px-7">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

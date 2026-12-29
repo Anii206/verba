@@ -41,7 +41,7 @@ export function RevisionDiffPanel({
   return (
     <section
       aria-label="Revision Convergence Summary"
-      className="verba-sheet verba-fade-in rounded-[22px] px-4 py-3.5 sm:px-5"
+      className="verba-sheet verba-fade-in rounded-[22px] px-5 py-4 sm:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -142,8 +142,8 @@ export function RevisionDiffPanel({
       </div>
 
       {expanded && latestDiff && (
-        <div className="verba-fade-in mt-3.5 space-y-3 border-t border-black/[0.06] pt-3.5 text-xs">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <div className="verba-fade-in mt-4 space-y-4 border-t border-black/[0.06] pt-4 text-xs">
+          <div className="grid gap-4 sm:grid-cols-2">
             {/* Newly Confirmed / Upgraded */}
             <div className="rounded-[18px] bg-[#F2F3F6] p-3.5">
               <div className="mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#065F46]">
