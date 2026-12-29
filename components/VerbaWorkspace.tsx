@@ -30,12 +30,18 @@ import {
   type ContradictionMatch,
   type EditableBrief,
   type EditableQuestion,
+  type PreflightScanOutput,
   type ReadinessOutput,
   type VagueTermMatch,
   type VerifiedRequirement,
   type WasmVerificationResult,
 } from "@/lib/schemas";
-import { computeLiveReadiness, runWasmVerification } from "@/lib/wasm-loader";
+import {
+  computeLiveReadiness,
+  runPreflightScan,
+  runWasmVerification,
+  warmUpVerbaWasm,
+} from "@/lib/wasm-loader";
 
 type MobileTab = "source" | "brief" | "questions";
 type RequirementFilter =
@@ -89,6 +95,11 @@ export function VerbaWorkspace() {
   const [inputText, setInputText] = useState("");
   const [analyzedText, setAnalyzedText] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [pipelineStage, setPipelineStage] = useState<1 | 2 | 3>(1);
+  const [preflightState, setPreflightState] = useState<{
+    scan: PreflightScanOutput;
+    executionMs: number;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [apiMeta, setApiMeta] = useState<Pick<
@@ -124,6 +135,38 @@ export function VerbaWorkspace() {
     wasmResult && editableBrief && apiMeta && analyzedText
   );
   const unansweredQuestionCount = questions.filter((q) => !q.answered).length;
+
+  // Warm-load Rust/WASM module on mount without blocking first paint
+  useEffect(() => {
+    warmUpVerbaWasm();
+  }, []);
+
+  // Debounced instant local pre-flight scan when composer has >= 15 characters
+  useEffect(() => {
+    const trimmed = inputText.trim();
+    if (trimmed.length < 15) {
+      setPreflightState(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      runPreflightScan(inputText)
+        .then((res) => {
+          if (!cancelled) {
+            setPreflightState(res);
+          }
+        })
+        .catch(() => {
+          // Ignore pre-flight errors silently
+        });
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [inputText]);
 
   useEffect(() => {
     if (!wasmResult || !editableBrief) return;
@@ -164,8 +207,15 @@ export function VerbaWorkspace() {
     abortControllerRef.current = controller;
 
     setIsAnalyzing(true);
+    setPipelineStage(1);
     setErrorMsg(null);
     setActiveHighlight(null);
+
+    const stageTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        setPipelineStage((prev) => (prev < 2 ? 2 : prev));
+      }
+    }, 550);
 
     try {
       const response = await fetch("/api/analyze", {
@@ -184,6 +234,8 @@ export function VerbaWorkspace() {
         throw new Error(payload.error || "Failed to analyze client request.");
       }
 
+      setPipelineStage(2);
+      setPipelineStage(3);
       const verified = await runWasmVerification(raw, payload.draft);
       if (controller.signal.aborted) return;
 
@@ -219,6 +271,7 @@ export function VerbaWorkspace() {
           : "Unexpected error during analysis."
       );
     } finally {
+      window.clearTimeout(stageTimer);
       if (abortControllerRef.current === controller) {
         setIsAnalyzing(false);
       }
@@ -489,13 +542,54 @@ export function VerbaWorkspace() {
               className="w-full rounded-lg border border-[#DFD3C0] bg-[#F6F1E9]/50 p-3 text-[15px] leading-relaxed text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
             />
 
-            <div className="mt-1 flex items-center justify-between text-[11px] text-[#62564E]">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#62564E]">
               <span>Tip: Press Ctrl/Cmd + Enter to verify</span>
               <span className="font-mono-telemetry">
                 {inputText.length.toLocaleString()} /{" "}
                 {MAX_INPUT_CHARS.toLocaleString()} chars
               </span>
             </div>
+
+            {preflightState && (
+              <div
+                aria-live="polite"
+                className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-[#E7DEC9] bg-[#F6F1E9]/70 px-3 py-1.5 text-[11px] text-[#4B413B]"
+              >
+                <span className="font-semibold text-[#5B1A24]">
+                  Local Rust pre-scan
+                </span>
+                <span aria-hidden="true">·</span>
+                {preflightState.scan.vague_count === 0 &&
+                preflightState.scan.contradiction_count === 0 ? (
+                  <span>No vague phrases or conflicts detected</span>
+                ) : (
+                  <>
+                    <span>
+                      {preflightState.scan.vague_count} vague{" "}
+                      {preflightState.scan.vague_count === 1
+                        ? "phrase"
+                        : "phrases"}
+                    </span>
+                    {preflightState.scan.contradiction_count > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-medium text-[#7E1D2A]">
+                          {preflightState.scan.contradiction_count}{" "}
+                          {preflightState.scan.conflict_categories.join(" & ")}{" "}
+                          {preflightState.scan.contradiction_count === 1
+                            ? "conflict"
+                            : "conflicts"}
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span className="font-mono-telemetry text-[#62564E]">
+                  {preflightState.executionMs.toFixed(2)} ms
+                </span>
+              </div>
+            )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -535,6 +629,48 @@ export function VerbaWorkspace() {
                 )}
               </button>
             </div>
+
+            {isAnalyzing && (
+              <div
+                aria-live="polite"
+                className="verba-fade-in mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA]/70 px-3 py-2 text-xs"
+              >
+                {(
+                  [
+                    { step: 1, label: "1. Extracting structured draft" },
+                    { step: 2, label: "2. Validating JSON schema" },
+                    {
+                      step: 3,
+                      label:
+                        "3. Auditing quotes, numbers & conflicts in Rust/WASM",
+                    },
+                  ] as const
+                ).map(({ step, label }, idx) => {
+                  const active = pipelineStage === step;
+                  const done = pipelineStage > step;
+                  return (
+                    <div key={step} className="flex items-center gap-2">
+                      {idx > 0 && (
+                        <span className="text-[#8D7D70]" aria-hidden="true">
+                          →
+                        </span>
+                      )}
+                      <span
+                        className={
+                          active
+                            ? "font-semibold text-[#5B1A24]"
+                            : done
+                            ? "font-medium text-[#184B2E]"
+                            : "text-[#62564E]"
+                        }
+                      >
+                        {label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {errorMsg && (
               <div
@@ -892,6 +1028,11 @@ export function VerbaWorkspace() {
                                       <span className="inline-flex items-center gap-1 rounded-full border border-[#7E1D2A]/40 bg-[#5B1A24] px-2.5 py-0.5 text-[11px] font-semibold text-[#FFFDF9]">
                                         <ShieldAlert className="h-3 w-3" />
                                         Downgraded from {req.original_status}
+                                      </span>
+                                    )}
+                                    {req.numeric_mismatch && (
+                                      <span className="inline-flex items-center rounded-full border border-[#B95B66]/50 bg-[#F9E6E8] px-2.5 py-0.5 text-[11px] font-semibold text-[#7E1D2A]">
+                                        Ungrounded number
                                       </span>
                                     )}
                                     <span

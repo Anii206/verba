@@ -251,7 +251,7 @@ export function GuardrailAuditDrawer({
                         </span>
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
                           <span
                             className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusPillClasses(
                               req.status
@@ -264,6 +264,11 @@ export function GuardrailAuditDrawer({
                               aria-label="Downgraded by Rust"
                               className="h-3.5 w-3.5 text-[#5B1A24]"
                             />
+                          )}
+                          {req.numeric_mismatch && (
+                            <span className="rounded-full border border-[#B95B66]/50 bg-[#F9E6E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#7E1D2A]">
+                              Ungrounded number
+                            </span>
                           )}
                         </div>
                       </td>
@@ -347,7 +352,7 @@ export function GuardrailAuditDrawer({
                         <span className="font-semibold text-[#1F1B18]">
                           {item.title}
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusPillClasses(
                               item.original_status
@@ -363,6 +368,11 @@ export function GuardrailAuditDrawer({
                           >
                             {item.status}
                           </span>
+                          {item.numeric_mismatch && (
+                            <span className="rounded-full border border-[#B95B66]/50 bg-[#F9E6E8] px-2 py-0.5 text-[10px] font-semibold text-[#7E1D2A]">
+                              Ungrounded number
+                            </span>
+                          )}
                           <span className="font-mono-telemetry text-[11px] text-[#62564E]">
                             ({Math.round(item.match_score * 100)}%)
                           </span>

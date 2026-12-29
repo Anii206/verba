@@ -2,6 +2,7 @@ import type {
   AnalyzeDraftResponse,
   ContradictionScanOutput,
   EditableBrief,
+  PreflightScanOutput,
   ReadinessOutput,
   VagueScanOutput,
   VerificationOutput,
@@ -13,7 +14,15 @@ interface VerbaWasmModule {
   verify_extraction: (originalText: string, draftJson: string) => string;
   scan_vague_terms: (originalText: string) => string;
   scan_contradictions: (originalText: string) => string;
+  preflight_scan: (originalText: string) => string;
   compute_readiness: (verifiedJson: string, briefJson: string) => string;
+}
+
+export function warmUpVerbaWasm(): void {
+  if (typeof window === "undefined") return;
+  loadVerbaWasm().catch(() => {
+    // Warm-up failure will surface cleanly when explicit verification runs
+  });
 }
 
 let wasmModulePromise: Promise<VerbaWasmModule> | null = null;
@@ -95,6 +104,18 @@ export async function runWasmVerification(
     readiness,
     executionMs,
   };
+}
+
+export async function runPreflightScan(originalText: string): Promise<{
+  scan: PreflightScanOutput;
+  executionMs: number;
+}> {
+  const mod = await loadVerbaWasm();
+  const start = performance.now();
+  const raw = mod.preflight_scan(originalText);
+  const executionMs = Number((performance.now() - start).toFixed(2));
+  const scan = parseWasmJson<PreflightScanOutput>(raw);
+  return { scan, executionMs };
 }
 
 export async function computeLiveReadiness(

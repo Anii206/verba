@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const compute_readiness: (a: number, b: number, c: number, d: number) => [number, number];
+export const preflight_scan: (a: number, b: number) => [number, number];
 export const scan_contradictions: (a: number, b: number) => [number, number];
 export const scan_vague_terms: (a: number, b: number) => [number, number];
 export const verify_extraction: (a: number, b: number, c: number, d: number) => [number, number];

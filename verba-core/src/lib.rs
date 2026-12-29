@@ -18,6 +18,8 @@ pub struct DraftRequirement {
     pub quote: String,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub summary: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -40,6 +42,7 @@ pub struct VerifiedRequirement {
     pub quote_verified: bool,
     pub span: Option<[usize; 2]>,
     pub match_score: f64,
+    pub numeric_mismatch: bool,
     pub downgraded_by_guardrail: bool,
     pub guardrail_reason: Option<String>,
 }
@@ -345,6 +348,278 @@ fn compute_token_overlap_score(original_text: &str, quote: &str) -> f64 {
     (raw * 100.0).round() / 100.0
 }
 
+#[derive(Debug, Clone)]
+struct NumericToken {
+    raw: String,
+    value_norm: String,
+    currency: Option<&'static str>,
+    unit: Option<String>,
+}
+
+fn currency_from_symbol(ch: char) -> Option<&'static str> {
+    match ch {
+        '₹' => Some("inr"),
+        '$' => Some("usd"),
+        '€' => Some("eur"),
+        '£' => Some("gbp"),
+        _ => None,
+    }
+}
+
+fn currency_from_word(word_lower: &str) -> Option<&'static str> {
+    match word_lower {
+        "inr" | "rs" | "rs." | "rupees" | "rupee" => Some("inr"),
+        "usd" | "dollars" | "dollar" => Some("usd"),
+        "eur" | "euros" | "euro" => Some("eur"),
+        "gbp" | "pounds" | "pound" => Some("gbp"),
+        _ => None,
+    }
+}
+
+fn normalize_count_unit(word_lower: &str) -> Option<&'static str> {
+    match word_lower {
+        "day" | "days" => Some("day"),
+        "week" | "weeks" => Some("week"),
+        "month" | "months" => Some("month"),
+        "year" | "years" => Some("year"),
+        "hour" | "hours" | "hr" | "hrs" => Some("hour"),
+        "minute" | "minutes" | "min" | "mins" => Some("minute"),
+        "page" | "pages" => Some("page"),
+        "screen" | "screens" => Some("screen"),
+        "user" | "users" => Some("user"),
+        "seat" | "seats" => Some("seat"),
+        "item" | "items" => Some("item"),
+        "product" | "products" => Some("product"),
+        "milestone" | "milestones" => Some("milestone"),
+        "sprint" | "sprints" => Some("sprint"),
+        "revision" | "revisions" => Some("revision"),
+        "integration" | "integrations" => Some("integration"),
+        "endpoint" | "endpoints" => Some("endpoint"),
+        "deliverable" | "deliverables" => Some("deliverable"),
+        _ => None,
+    }
+}
+
+fn format_numeric_value(val: f64) -> String {
+    if (val - val.round()).abs() < 1e-6 {
+        format!("{}", val.round() as u64)
+    } else {
+        let s = format!("{val:.4}");
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    }
+}
+
+fn extract_numeric_tokens(text: &str) -> Vec<NumericToken> {
+    let chars = collect_char_info(text);
+    let mut tokens = Vec::new();
+    let mut i = 0usize;
+
+    while i < chars.len() {
+        let mut raw_start_idx = i;
+        let mut currency: Option<&'static str> = None;
+
+        // Check symbol currency immediately before digits (e.g. ₹45k, $18,000)
+        if let Some(sym_cur) = currency_from_symbol(chars[i].ch) {
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].ch == ' ' {
+                j += 1;
+            }
+            if j < chars.len() && chars[j].ch.is_ascii_digit() {
+                currency = Some(sym_cur);
+                raw_start_idx = i;
+                i = j;
+            } else {
+                i += 1;
+                continue;
+            }
+        } else if chars[i].ch.is_ascii_alphabetic() {
+            // Check word currency prefix like "Rs 45000" or "INR 45,000"
+            let start_ok = i == 0 || !chars[i - 1].ch.is_alphanumeric();
+            if start_ok {
+                let mut w_end = i;
+                while w_end < chars.len()
+                    && (chars[w_end].ch.is_ascii_alphabetic() || chars[w_end].ch == '.')
+                {
+                    w_end += 1;
+                }
+                let w_slice =
+                    text[chars[i].byte_start..chars[w_end - 1].byte_end].to_lowercase();
+                if let Some(word_cur) = currency_from_word(&w_slice) {
+                    let mut j = w_end;
+                    while j < chars.len() && chars[j].ch == ' ' {
+                        j += 1;
+                    }
+                    if j > w_end && j < chars.len() && chars[j].ch.is_ascii_digit() {
+                        currency = Some(word_cur);
+                        raw_start_idx = i;
+                        i = j;
+                    } else {
+                        i = w_end;
+                        continue;
+                    }
+                } else {
+                    i = w_end;
+                    continue;
+                }
+            } else {
+                i += 1;
+                continue;
+            }
+        } else if !chars[i].ch.is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+
+        // Ignore numbers embedded in identifiers (v1, B2B) or timestamps/dates (12/29, 7:15)
+        if currency.is_none() && i > 0 {
+            let prev = chars[i - 1].ch;
+            if prev.is_ascii_alphabetic() || prev == ':' || prev == '/' {
+                while i < chars.len()
+                    && (chars[i].ch.is_ascii_digit()
+                        || chars[i].ch == ','
+                        || chars[i].ch == '.')
+                {
+                    i += 1;
+                }
+                continue;
+            }
+        }
+
+        let mut num_end = i;
+        while num_end < chars.len()
+            && (chars[num_end].ch.is_ascii_digit()
+                || chars[num_end].ch == ','
+                || chars[num_end].ch == '.')
+        {
+            num_end += 1;
+        }
+        while num_end > i && matches!(chars[num_end - 1].ch, '.' | ',') {
+            num_end -= 1;
+        }
+        if num_end == i {
+            i += 1;
+            continue;
+        }
+
+        // Skip if followed directly by :, /, or alphabetic identifier (except k/K/m/M)
+        if num_end < chars.len() && matches!(chars[num_end].ch, ':' | '/') {
+            i = num_end + 1;
+            continue;
+        }
+
+        let num_str: String = chars[i..num_end]
+            .iter()
+            .filter(|c| c.ch != ',')
+            .map(|c| c.ch)
+            .collect();
+        let Ok(mut val) = num_str.parse::<f64>() else {
+            i = num_end;
+            continue;
+        };
+
+        let mut raw_end_idx = num_end;
+        let mut had_multiplier = false;
+        let mut unit: Option<String> = None;
+
+        if num_end < chars.len() {
+            let next_ch = chars[num_end].ch;
+            if matches!(next_ch, 'k' | 'K' | 'm' | 'M') {
+                let after = num_end + 1;
+                if after == chars.len() || !chars[after].ch.is_alphanumeric() {
+                    val *= if matches!(next_ch, 'k' | 'K') {
+                        1_000.0
+                    } else {
+                        1_000_000.0
+                    };
+                    had_multiplier = true;
+                    raw_end_idx = after;
+                }
+            } else if next_ch == '%' {
+                unit = Some("%".to_string());
+                raw_end_idx = num_end + 1;
+            } else if next_ch.is_ascii_alphabetic() {
+                // e.g. "2d" or "v2" -> skip ambiguous alphanumeric attach
+                i = num_end + 1;
+                continue;
+            }
+        }
+
+        // Look ahead for trailing currency or unit word (e.g. "45,000 INR", "2 weeks", "5 pages")
+        if unit.is_none() {
+            let mut ws = raw_end_idx;
+            while ws < chars.len() && chars[ws].ch == ' ' {
+                ws += 1;
+            }
+            if ws > raw_end_idx && ws < chars.len() && chars[ws].ch.is_ascii_alphabetic() {
+                let mut w_end = ws;
+                while w_end < chars.len()
+                    && (chars[w_end].ch.is_ascii_alphabetic() || chars[w_end].ch == '.')
+                {
+                    w_end += 1;
+                }
+                let word_slice = text[chars[ws].byte_start..chars[w_end - 1].byte_end]
+                    .trim_end_matches('.')
+                    .to_lowercase();
+                if let Some(trailing_cur) = currency_from_word(&word_slice) {
+                    if currency.is_none() {
+                        currency = Some(trailing_cur);
+                    }
+                    raw_end_idx = w_end;
+                } else if let Some(u) = normalize_count_unit(&word_slice) {
+                    unit = Some(u.to_string());
+                    raw_end_idx = w_end;
+                }
+            }
+        }
+
+        if currency.is_some() || unit.is_some() || had_multiplier || val >= 100.0 {
+            let raw = text[chars[raw_start_idx].byte_start..chars[raw_end_idx - 1].byte_end]
+                .trim()
+                .to_string();
+            tokens.push(NumericToken {
+                raw,
+                value_norm: format_numeric_value(val),
+                currency,
+                unit,
+            });
+        }
+
+        i = raw_end_idx;
+    }
+
+    tokens
+}
+
+fn find_ungrounded_numeric(
+    original_text: &str,
+    req_title: &str,
+    req_summary: &str,
+    req_quote: &str,
+) -> Option<String> {
+    let combined = format!("{req_title} {req_summary} {req_quote}");
+    let req_tokens = extract_numeric_tokens(&combined);
+    if req_tokens.is_empty() {
+        return None;
+    }
+    let source_tokens = extract_numeric_tokens(original_text);
+
+    for req_tok in req_tokens {
+        let grounded = source_tokens.iter().any(|src_tok| {
+            let val_match = req_tok.value_norm == src_tok.value_norm;
+            let cur_match = req_tok.currency.is_none()
+                || src_tok.currency.is_none()
+                || req_tok.currency == src_tok.currency;
+            let unit_match = req_tok.unit.is_none() || req_tok.unit == src_tok.unit;
+            val_match && cur_match && unit_match
+        });
+        if !grounded {
+            return Some(req_tok.raw);
+        }
+    }
+
+    None
+}
+
 pub fn verify_extraction_internal(
     original_text: &str,
     draft_json: &str,
@@ -385,6 +660,7 @@ pub fn verify_extraction_internal(
                     quote_verified: span.is_some(),
                     span,
                     match_score,
+                    numeric_mismatch: false,
                     downgraded_by_guardrail: false,
                     guardrail_reason: None,
                 });
@@ -401,6 +677,7 @@ pub fn verify_extraction_internal(
                         quote_verified: true,
                         span: Some(span),
                         match_score: 1.0,
+                        numeric_mismatch: false,
                         downgraded_by_guardrail: false,
                         guardrail_reason: None,
                     });
@@ -424,30 +701,76 @@ pub fn verify_extraction_internal(
                         quote_verified: false,
                         span: None,
                         match_score,
+                        numeric_mismatch: false,
                         downgraded_by_guardrail: false,
                         guardrail_reason: reason,
                     });
                 }
             }
             RequirementStatus::Confirmed => {
+                let ungrounded_num = find_ungrounded_numeric(
+                    original_text,
+                    &item.title,
+                    &item.summary,
+                    &item.quote,
+                );
+
                 if let Some(span) = find_verbatim_utf16_span(original_text, trimmed_quote) {
-                    verified.push(VerifiedRequirement {
-                        title: item.title,
-                        category: item.category,
-                        status: RequirementStatus::Confirmed,
-                        original_status,
-                        quote: item.quote,
-                        note: item.note,
-                        quote_verified: true,
-                        span: Some(span),
-                        match_score: 1.0,
-                        downgraded_by_guardrail: false,
-                        guardrail_reason: None,
-                    });
+                    if let Some(bad_fig) = ungrounded_num {
+                        verified.push(VerifiedRequirement {
+                            title: item.title,
+                            category: item.category,
+                            status: RequirementStatus::Unclear,
+                            original_status,
+                            quote: item.quote,
+                            note: item.note,
+                            quote_verified: true,
+                            span: Some(span),
+                            match_score: 1.0,
+                            numeric_mismatch: true,
+                            downgraded_by_guardrail: true,
+                            guardrail_reason: Some(format!(
+                                "Ungrounded figure ({bad_fig}) not present in client message"
+                            )),
+                        });
+                    } else {
+                        verified.push(VerifiedRequirement {
+                            title: item.title,
+                            category: item.category,
+                            status: RequirementStatus::Confirmed,
+                            original_status,
+                            quote: item.quote,
+                            note: item.note,
+                            quote_verified: true,
+                            span: Some(span),
+                            match_score: 1.0,
+                            numeric_mismatch: false,
+                            downgraded_by_guardrail: false,
+                            guardrail_reason: None,
+                        });
+                    }
                 } else {
                     let match_score = compute_token_overlap_score(original_text, trimmed_quote);
                     let pct = (match_score * 100.0).round() as usize;
-                    let (new_status, reason) = if match_score >= 0.55 {
+                    let numeric_mismatch = ungrounded_num.is_some();
+
+                    let (new_status, reason) = if let Some(bad_fig) = ungrounded_num {
+                        if match_score >= 0.55 {
+                            (
+                                RequirementStatus::Unclear,
+                                format!(
+                                    "Ungrounded figure ({bad_fig}) not present in client message — paraphrased wording ({pct}% token overlap)"
+                                ),
+                            )
+                        } else {
+                            (
+                                RequirementStatus::Missing,
+                                format!(
+                                    "Ungrounded figure ({bad_fig}) not present in client message — phrase not found verbatim ({pct}% token overlap)"
+                                ),
+                            )
+                        }
+                    } else if match_score >= 0.55 {
                         (
                             RequirementStatus::Unclear,
                             format!(
@@ -473,6 +796,7 @@ pub fn verify_extraction_internal(
                         quote_verified: false,
                         span: None,
                         match_score,
+                        numeric_mismatch,
                         downgraded_by_guardrail: true,
                         guardrail_reason: Some(reason),
                     });
@@ -1342,6 +1666,57 @@ pub fn scan_contradictions(original_text: &str) -> String {
         .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct PreflightScanOutput {
+    pub vague_count: usize,
+    pub contradiction_count: usize,
+    pub char_count: usize,
+    pub word_count: usize,
+    pub sample_vague: Vec<String>,
+    pub conflict_categories: Vec<String>,
+}
+
+pub fn preflight_scan_internal(original_text: &str) -> PreflightScanOutput {
+    let vague = scan_vague_terms_internal(original_text);
+    let contradictions = scan_contradictions_internal(original_text);
+
+    let mut seen_vague = HashSet::new();
+    let mut sample_vague = Vec::new();
+    for item in &vague.terms {
+        let lower = item.term.to_lowercase();
+        if seen_vague.insert(lower) {
+            sample_vague.push(item.term.clone());
+            if sample_vague.len() == 3 {
+                break;
+            }
+        }
+    }
+
+    let mut seen_cats = HashSet::new();
+    let mut conflict_categories = Vec::new();
+    for item in &contradictions.contradictions {
+        if seen_cats.insert(item.category.clone()) {
+            conflict_categories.push(item.category.clone());
+        }
+    }
+
+    PreflightScanOutput {
+        vague_count: vague.count,
+        contradiction_count: contradictions.count,
+        char_count: original_text.chars().count(),
+        word_count: original_text.split_whitespace().count(),
+        sample_vague,
+        conflict_categories,
+    }
+}
+
+#[wasm_bindgen]
+pub fn preflight_scan(original_text: &str) -> String {
+    let out = preflight_scan_internal(original_text);
+    serde_json::to_string(&out)
+        .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1806,5 +2181,115 @@ mod tests {
                 item.span_a[1] <= item.span_b[0] || item.span_b[1] <= item.span_a[0]
             );
         }
+    }
+
+    #[test]
+    fn numeric_guard_catches_fabricated_currency() {
+        let source = "Need a modern website for our yoga studio.";
+        let draft = serde_json::json!({
+            "requirements": [
+                {
+                    "title": "Approved project budget",
+                    "category": "Budget",
+                    "status": "Confirmed",
+                    "quote": "Budget approved at $18,000 with signed contract",
+                    "note": "Invented budget."
+                }
+            ]
+        })
+        .to_string();
+
+        let res = verify_extraction_internal(source, &draft).unwrap();
+        let req = &res.requirements[0];
+        assert_eq!(req.status, RequirementStatus::Missing);
+        assert!(req.downgraded_by_guardrail);
+        assert!(req.numeric_mismatch);
+        assert!(req
+            .guardrail_reason
+            .as_deref()
+            .unwrap()
+            .contains("$18,000"));
+    }
+
+    #[test]
+    fn numeric_guard_shorthand_45k_matches_45000() {
+        let source = "Budget is around ₹45k for our booking portal.";
+        let draft = serde_json::json!({
+            "requirements": [
+                {
+                    "title": "Booking portal (45,000 INR)",
+                    "category": "Budget",
+                    "status": "Confirmed",
+                    "quote": "Budget is around ₹45k",
+                    "note": "Matches shorthand."
+                }
+            ]
+        })
+        .to_string();
+
+        let res = verify_extraction_internal(source, &draft).unwrap();
+        let req = &res.requirements[0];
+        assert_eq!(req.status, RequirementStatus::Confirmed);
+        assert!(!req.downgraded_by_guardrail);
+        assert!(!req.numeric_mismatch);
+    }
+
+    #[test]
+    fn numeric_guard_catches_fabricated_duration_even_with_verbatim_quote() {
+        let source = "We need a booking portal soon.";
+        let draft = serde_json::json!({
+            "requirements": [
+                {
+                    "title": "Booking portal in 2 weeks",
+                    "category": "Timeline",
+                    "status": "Confirmed",
+                    "quote": "booking portal",
+                    "summary": "Delivered within 2 weeks.",
+                    "note": "Invented deadline."
+                }
+            ]
+        })
+        .to_string();
+
+        let res = verify_extraction_internal(source, &draft).unwrap();
+        let req = &res.requirements[0];
+        assert_eq!(req.status, RequirementStatus::Unclear);
+        assert!(req.downgraded_by_guardrail);
+        assert!(req.numeric_mismatch);
+        assert!(req.quote_verified);
+        assert!(req
+            .guardrail_reason
+            .as_deref()
+            .unwrap()
+            .contains("2 weeks"));
+    }
+
+    #[test]
+    fn preflight_scan_sample4_vague_and_conflict() {
+        let sample4 = "[12/29, 7:15 PM] Rohan (Client): Hey! 🚀 Need a “modern”, user-friendly booking portal for our yoga studio — budget is around ₹45k.\n[12/29, 7:16 PM] Rohan (Client): Must have online class booking, Razorpay checkout, and a clean instructor profile page like Mindbody.\n[12/29, 7:17 PM] Rohan (Client): Ideally need it live next Friday, though honestly flexible on launch date if copy takes longer.";
+        let out = preflight_scan_internal(sample4);
+
+        assert!(out.vague_count >= 5);
+        assert_eq!(out.contradiction_count, 1);
+        assert!(out.sample_vague.len() <= 3 && !out.sample_vague.is_empty());
+        assert_eq!(out.conflict_categories, vec!["timeline".to_string()]);
+        assert!(out.char_count > 100);
+        assert!(out.word_count > 30);
+    }
+
+    #[test]
+    fn preflight_scan_empty_and_short_edge_cases() {
+        let empty = preflight_scan_internal("");
+        assert_eq!(empty.vague_count, 0);
+        assert_eq!(empty.contradiction_count, 0);
+        assert_eq!(empty.char_count, 0);
+        assert_eq!(empty.word_count, 0);
+        assert!(empty.sample_vague.is_empty());
+        assert!(empty.conflict_categories.is_empty());
+
+        let short = preflight_scan_internal("   hi  ");
+        assert_eq!(short.vague_count, 0);
+        assert_eq!(short.contradiction_count, 0);
+        assert_eq!(short.word_count, 1);
     }
 }

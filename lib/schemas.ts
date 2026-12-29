@@ -85,6 +85,7 @@ export interface VerifiedRequirement {
   quote_verified: boolean;
   span: [number, number] | null;
   match_score: number;
+  numeric_mismatch: boolean;
   downgraded_by_guardrail: boolean;
   guardrail_reason: string | null;
 }
@@ -139,6 +140,15 @@ export interface ContradictionMatch {
 export interface ContradictionScanOutput {
   contradictions: ContradictionMatch[];
   count: number;
+}
+
+export interface PreflightScanOutput {
+  vague_count: number;
+  contradiction_count: number;
+  char_count: number;
+  word_count: number;
+  sample_vague: string[];
+  conflict_categories: string[];
 }
 
 export interface WasmVerificationResult {

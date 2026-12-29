@@ -3,6 +3,8 @@
 
 export function compute_readiness(verified_json: string, brief_json: string): string;
 
+export function preflight_scan(original_text: string): string;
+
 export function scan_contradictions(original_text: string): string;
 
 export function scan_vague_terms(original_text: string): string;
@@ -14,6 +16,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly compute_readiness: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly preflight_scan: (a: number, b: number) => [number, number];
     readonly scan_contradictions: (a: number, b: number) => [number, number];
     readonly scan_vague_terms: (a: number, b: number) => [number, number];
     readonly verify_extraction: (a: number, b: number, c: number, d: number) => [number, number];
