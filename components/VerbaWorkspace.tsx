@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import {
   BriefEditor,
   ClientQuestionsPanel,
@@ -901,6 +902,7 @@ export function VerbaWorkspace() {
 
   return (
     <div className="relative z-10 min-h-screen bg-transparent text-[#11131D]">
+      {!hasResult && <AmbientBackdrop />}
       <div className="no-print">
         {/* Hidden file input for portable .verba.json snapshot import */}
         <input
