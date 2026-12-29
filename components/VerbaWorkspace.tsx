@@ -902,7 +902,7 @@ export function VerbaWorkspace() {
         />
 
         {/* Neo-Minimalist Sticky Frosted Gallery White Masthead */}
-        <header className="sticky top-0 z-30 border-b border-[#11131D]/[0.06] bg-white/75 backdrop-blur-md">
+        <header className="verba-glass-light sticky top-0 z-30 border-x-0 border-t-0">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <VerbaMark size={28} />
@@ -1087,7 +1087,7 @@ export function VerbaWorkspace() {
                 }
               }}
               placeholder="Paste a WhatsApp message, email, or messy project note here..."
-              className="verba-scroll verba-interactive min-h-[156px] w-full rounded-[18px] border border-[#11131D]/[0.06] bg-white/85 p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none sm:p-5"
+              className="verba-scroll verba-interactive min-h-[156px] w-full rounded-[18px] border border-[#11131D]/[0.08] bg-white/75 p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none sm:p-5"
             />
 
             {/* Clean Bottom Action Bar */}
@@ -1258,7 +1258,7 @@ export function VerbaWorkspace() {
                     className={`verba-interactive group flex cursor-pointer items-center justify-between gap-4 rounded-[22px] p-5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                       isSelected
                         ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
-                        : "border border-[#11131D]/[0.06] bg-white/80 text-[#11131D] backdrop-blur-[8px] shadow-[0_4px_20px_-8px_rgba(17,19,29,0.06)] hover:-translate-y-[1px] hover:border-black/[0.12] hover:bg-white/95 hover:shadow-[0_6px_20px_-8px_rgba(17,19,29,0.1)]"
+                        : "verba-glass-light text-[#11131D] hover:-translate-y-[1px] hover:bg-white/75 hover:shadow-[0_12px_32px_-12px_rgba(17,19,29,0.14)]"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -1368,7 +1368,7 @@ export function VerbaWorkspace() {
             aria-label="How Verba works"
             className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-3"
           >
-            <div className="verba-sheet rounded-[22px] p-6">
+            <div className="verba-glass-light rounded-[22px] p-6">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
                 01
               </span>
@@ -1380,7 +1380,7 @@ export function VerbaWorkspace() {
                 before any API call.
               </p>
             </div>
-            <div className="rounded-[22px] border border-black/[0.05] bg-[#F2F3F6] p-6">
+            <div className="verba-glass-light rounded-[22px] p-6">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
                 02
               </span>
@@ -1392,7 +1392,7 @@ export function VerbaWorkspace() {
                 blocking client questions.
               </p>
             </div>
-            <div className="verba-sheet rounded-[22px] p-6">
+            <div className="verba-glass-light rounded-[22px] p-6">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#11131D] font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
                 03
               </span>
