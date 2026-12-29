@@ -9,6 +9,9 @@ import {
   type FallbackReason,
 } from "@/lib/schemas";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 const MAX_RAW_BODY_BYTES = 48 * 1024; // 48 KB
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 25;
