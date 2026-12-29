@@ -77,7 +77,7 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     label: "Messy WhatsApp + ₹ Budget",
     channel: "WhatsApp Export",
     badge: "WhatsApp · ₹45k",
-    warningLabel: "6 vague · 1 conflict",
+    warningLabel: "1 conflict",
     metaTag: "WhatsApp · ₹45k · Timeline conflict",
     snippet: "“Live next Friday, though honestly flexible on launch date if copy takes longer.”",
     signals: [
