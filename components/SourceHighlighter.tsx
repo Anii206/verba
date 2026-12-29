@@ -325,7 +325,7 @@ export function SourceHighlighter({
       </header>
 
       <div className="verba-scroll max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-[1.85] text-[#1F1714] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[calc(100vh-14.5rem)]">
-        <div className="border-l-2 border-[#DDD0BC] pl-3.5">
+        <div className="border-l-[3px] border-[#5B1A24]/30 pl-4">
         {segments.map((seg, idx) => {
           const sectionStart =
             sections && sections.length >= 2
@@ -363,7 +363,7 @@ export function SourceHighlighter({
                 "bg-[#FDF1DC]/85 text-[#7A4106] underline decoration-[#A34224] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FAE3BE] ";
             } else if (seg.quoteKind === "confirmed") {
               className +=
-                "bg-[#E7F2EB]/80 text-[#184B2E] underline decoration-[#1F5E3B]/45 decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#D5EAD9] ";
+                "bg-[#DFF2E6]/90 text-[#154229] underline decoration-[#1F5E3B]/55 decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#CDE9D7] ";
             } else if (seg.quoteKind === "unclear") {
               className +=
                 "bg-[#F4EAE0]/90 text-[#6D3B09] underline decoration-[#B87314]/55 decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#ECDCC9] ";
@@ -511,9 +511,9 @@ export function SourceHighlighter({
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-3 border-t border-[rgba(62,16,24,0.11)] bg-[#F6F1E9]/75 px-4 py-2.5 text-xs text-[#62564E]">
+      <footer className="flex flex-wrap items-center gap-3 border-t border-[rgba(62,16,24,0.11)] bg-[#F5EFE6]/85 px-4 py-2.5 text-xs text-[#62564E]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs border border-[#1F5E3B]/45 bg-[#E7F2EB]" />
+          <span className="h-2.5 w-2.5 rounded-xs border border-[#1F5E3B]/50 bg-[#DFF2E6]" />
           Verified quote
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -532,13 +532,13 @@ export function SourceHighlighter({
             <GitCompareArrows className="h-3.5 w-3.5" />
             Internal Contradictions ({contradictions.length})
           </div>
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {contradictions.map((c, idx) => {
               const added = isContradictionAdded(c);
               return (
                 <li
                   key={`${c.category}-${c.span_a[0]}-${c.span_b[0]}-${idx}`}
-                  className="rounded-lg border border-[#B95B66]/40 bg-[#FFFDF9] p-3 text-xs"
+                  className="rounded-lg border border-[#B95B66]/40 bg-[#FFFDF9] p-3 text-xs shadow-2xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-full bg-[#5B1A24] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFFDF9]">
@@ -561,7 +561,7 @@ export function SourceHighlighter({
                     )}
                   </div>
                   <p className="mt-1.5 text-[#2D2622]">{c.explanation}</p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2.5 grid grid-cols-1 items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr]">
                     <button
                       type="button"
                       onMouseEnter={() => onHoverSpan(c.span_a)}
@@ -572,22 +572,30 @@ export function SourceHighlighter({
                           `Conflict (${c.category}): "${c.quote_a}"`
                         )
                       }
-                      className="verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#B95B66]/45 bg-[#F9E6E8]/75 px-2.5 py-0.5 text-[11px] font-medium text-[#7E1D2A] hover:border-[#5B1A24] hover:bg-[#F9E6E8]"
+                      className="verba-interactive flex cursor-pointer flex-col items-start justify-between gap-1 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8]/60 px-2.5 py-2 text-left text-[11px] text-[#7E1D2A] hover:border-[#5B1A24] hover:bg-[#F9E6E8]"
                     >
-                      <span className="rounded bg-[#5B1A24]/10 px-1 font-mono-telemetry text-[9px] font-bold uppercase text-[#5B1A24]">
-                        A
-                      </span>
-                      <span>&ldquo;{c.quote_a}&rdquo;</span>
-                      <span className="font-mono-telemetry text-[10px] opacity-75">
-                        [{c.span_a[0]}:{c.span_a[1]}]
+                      <div className="flex w-full items-center justify-between gap-1.5">
+                        <span className="font-mono-telemetry text-[9px] font-bold uppercase tracking-wider text-[#5B1A24]">
+                          Statement A
+                        </span>
+                        <span className="font-mono-telemetry text-[10px] opacity-75">
+                          [{c.span_a[0]}:{c.span_a[1]}]
+                        </span>
+                      </div>
+                      <span className="font-medium leading-snug">
+                        &ldquo;{c.quote_a}&rdquo;
                       </span>
                     </button>
-                    <span
-                      aria-label="conflicts with"
-                      className="inline-flex items-center justify-center rounded-full border border-[rgba(62,16,24,0.12)] bg-[#EFE7DA] p-1 text-[#5B1A24]"
-                    >
-                      <ArrowLeftRight className="h-3 w-3" />
-                    </span>
+
+                    <div className="flex items-center justify-center">
+                      <span
+                        aria-label="conflicts with"
+                        className="inline-flex items-center justify-center rounded-full border border-[rgba(62,16,24,0.14)] bg-[#EFE7DA] p-1.5 text-[#5B1A24]"
+                      >
+                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+
                     <button
                       type="button"
                       onMouseEnter={() => onHoverSpan(c.span_b)}
@@ -598,14 +606,18 @@ export function SourceHighlighter({
                           `Conflict (${c.category}): "${c.quote_b}"`
                         )
                       }
-                      className="verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#B95B66]/45 bg-[#F9E6E8]/75 px-2.5 py-0.5 text-[11px] font-medium text-[#7E1D2A] hover:border-[#5B1A24] hover:bg-[#F9E6E8]"
+                      className="verba-interactive flex cursor-pointer flex-col items-start justify-between gap-1 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8]/60 px-2.5 py-2 text-left text-[11px] text-[#7E1D2A] hover:border-[#5B1A24] hover:bg-[#F9E6E8]"
                     >
-                      <span className="rounded bg-[#5B1A24]/10 px-1 font-mono-telemetry text-[9px] font-bold uppercase text-[#5B1A24]">
-                        B
-                      </span>
-                      <span>&ldquo;{c.quote_b}&rdquo;</span>
-                      <span className="font-mono-telemetry text-[10px] opacity-75">
-                        [{c.span_b[0]}:{c.span_b[1]}]
+                      <div className="flex w-full items-center justify-between gap-1.5">
+                        <span className="font-mono-telemetry text-[9px] font-bold uppercase tracking-wider text-[#5B1A24]">
+                          Statement B
+                        </span>
+                        <span className="font-mono-telemetry text-[10px] opacity-75">
+                          [{c.span_b[0]}:{c.span_b[1]}]
+                        </span>
+                      </div>
+                      <span className="font-medium leading-snug">
+                        &ldquo;{c.quote_b}&rdquo;
                       </span>
                     </button>
                   </div>

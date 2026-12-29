@@ -38,19 +38,19 @@ function describeFallbackReason(reason?: FallbackReason): string {
 }
 
 function readinessRingColor(score: number): string {
-  if (score >= 75) return "#1F5E3B";
-  if (score >= 45) return "#B87314";
-  return "#7E1D2A";
+  if (score >= 80) return "#7ED9A4";
+  if (score >= 50) return "#F2C478";
+  return "#F4A6B0";
 }
 
 function readinessChipStyle(score: number): string {
-  if (score >= 75) {
-    return "border-[#1F5E3B]/30 bg-[#E7F2EB] text-[#184B2E]";
+  if (score >= 80) {
+    return "border-[#7ED9A4]/35 bg-[#1B432E]/65 text-[#E7F6EC]";
   }
-  if (score >= 45) {
-    return "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08]";
+  if (score >= 50) {
+    return "border-[#F2C478]/40 bg-[#4E2F0A]/65 text-[#FDF1DC]";
   }
-  return "border-[#B95B66]/45 bg-[#F9E6E8] text-[#7E1D2A]";
+  return "border-[#F4A6B0]/45 bg-[#5E1622]/75 text-[#FFE5E8]";
 }
 
 export function GuardrailBar({
@@ -70,13 +70,13 @@ export function GuardrailBar({
   return (
     <section
       aria-label="Rust/WASM Guardrail Readout"
-      className="verba-sheet verba-fade-in rounded-xl px-4 py-2.5 sm:px-5"
+      className="verba-fade-in rounded-xl border border-[#4A121C] bg-[#2B0C12] px-4 py-3 text-[#FBF8F3] shadow-[0_1px_2px_rgba(43,12,18,0.18),0_12px_28px_-12px_rgba(43,12,18,0.3)] sm:px-5"
     >
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-        {/* Left Group: Integrity & Readiness Summary */}
+        {/* Left Group: Dark-Oxblood Integrity & Readiness Summary */}
         <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9]">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E8D7BE]/25 bg-[#4A121C] px-2.5 py-1 text-xs font-semibold text-[#FBF8F3]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#E8D7BE]" />
             Rust/WASM Guardrail
           </span>
 
@@ -96,7 +96,7 @@ export function GuardrailBar({
                 cy="8"
                 r="6"
                 fill="none"
-                stroke="currentColor"
+                stroke="#FBF8F3"
                 strokeOpacity="0.2"
                 strokeWidth="2.2"
               />
@@ -124,8 +124,8 @@ export function GuardrailBar({
             }
             className={`inline-flex max-w-[205px] items-center gap-1.5 truncate rounded-full border px-2.5 py-1 text-xs font-medium ${
               mode === "fallback"
-                ? "border-[#D8B480] bg-[#FDF1DC] text-[#7A4106]"
-                : "border-[#1F5E3B]/30 bg-[#E7F2EB] text-[#184B2E]"
+                ? "border-[#F2C478]/40 bg-[#4E2F0A]/70 text-[#FDF1DC]"
+                : "border-[#7ED9A4]/35 bg-[#1B432E]/70 text-[#E7F6EC]"
             }`}
           >
             <span className="truncate">
@@ -140,9 +140,9 @@ export function GuardrailBar({
               title={`${contradictions.count} internal ${
                 contradictions.count === 1 ? "contradiction" : "contradictions"
               } flagged`}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#B95B66]/45 bg-[#F9E6E8] px-2.5 py-1 text-xs font-semibold text-[#7E1D2A]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#F4A6B0]/45 bg-[#5E1622] px-2.5 py-1 text-xs font-semibold text-[#FFE5E8]"
             >
-              <GitCompareArrows className="h-3.5 w-3.5" />
+              <GitCompareArrows className="h-3.5 w-3.5 text-[#F4A6B0]" />
               {contradictions.count}{" "}
               {contradictions.count === 1 ? "conflict" : "conflicts"}
             </span>
@@ -152,42 +152,42 @@ export function GuardrailBar({
         {/* Hairline Separator */}
         <div
           aria-hidden="true"
-          className="hidden h-5 w-px shrink-0 bg-[rgba(62,16,24,0.12)] lg:block"
+          className="hidden h-5 w-px shrink-0 bg-[#E8D7BE]/20 lg:block"
         />
 
-        {/* Right Group: Compact Telemetry + Audit Log CTA */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[rgba(62,16,24,0.11)] pt-2 text-xs lg:flex-nowrap lg:justify-end lg:border-t-0 lg:pt-0 lg:gap-3">
+        {/* Right Group: Luminous Telemetry + High-Contrast Audit Log CTA */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E8D7BE]/15 pt-2 text-xs lg:flex-nowrap lg:justify-end lg:border-t-0 lg:pt-0 lg:gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:flex-nowrap">
             <span
               title={`Rust/WASM verification ran in ${executionMs.toFixed(2)} ms`}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[rgba(62,16,24,0.11)] bg-[#EFE7DA]/75 px-2 py-0.5 font-mono-telemetry text-[11px] font-medium text-[#3E1018]"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#E8D7BE]/20 bg-[#3A1119] px-2 py-0.5 font-mono-telemetry text-[11px] font-medium text-[#E8D7BE]"
             >
-              <Cpu className="h-3 w-3 text-[#5B1A24]" />
+              <Cpu className="h-3 w-3 text-[#F2C478]" />
               {executionMs.toFixed(2)} ms
             </span>
 
             <span
               title={`${summary.verified_quote_count} of ${summary.total_requirements} quotes verified`}
-              className="inline-flex items-center gap-1 whitespace-nowrap text-[#184B2E]"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-[#FBF8F3]"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7ED9A4]" />
               <strong className="font-mono-telemetry font-semibold">
                 {summary.verified_quote_count}/{summary.total_requirements}
               </strong>{" "}
-              quotes
+              <span className="text-[#E8D7BE]">verified</span>
             </span>
 
             <span
               title={`${vagueScan.count} vague ${
                 vagueScan.count === 1 ? "term" : "terms"
               } flagged`}
-              className="inline-flex items-center gap-1 whitespace-nowrap text-[#8A4B08]"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-[#FBF8F3]"
             >
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#F2C478]" />
               <strong className="font-mono-telemetry font-semibold">
                 {vagueScan.count}
               </strong>{" "}
-              vague
+              <span className="text-[#E8D7BE]">vague</span>
             </span>
 
             <span
@@ -196,12 +196,18 @@ export function GuardrailBar({
               } downgraded`}
               className={`inline-flex items-center gap-1 whitespace-nowrap ${
                 summary.downgraded_count > 0
-                  ? "font-semibold text-[#7E1D2A]"
-                  : "text-[#62564E]"
+                  ? "font-semibold text-[#FFE5E8]"
+                  : "text-[#D8C7B8]"
               }`}
             >
-              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-              <strong className="font-mono-telemetry font-semibold">
+              <ShieldAlert
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  summary.downgraded_count > 0
+                    ? "text-[#F4A6B0]"
+                    : "text-[#D8C7B8]"
+                }`}
+              />
+              <strong className="font-mono-telemetry font-semibold text-[#FBF8F3]">
                 {summary.downgraded_count}
               </strong>{" "}
               downgraded
@@ -211,7 +217,7 @@ export function GuardrailBar({
           <button
             type="button"
             onClick={onOpenAuditDrawer}
-            className="verba-interactive inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[rgba(62,16,24,0.16)] bg-[#EFE7DA] px-3 py-1 text-xs font-semibold text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+            className="verba-interactive inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E8D7BE] bg-[#FBF8F3] px-3 py-1 text-xs font-semibold text-[#2B0C12] shadow-xs hover:bg-[#EFE7DA] active:scale-[0.985]"
           >
             <ClipboardList className="h-3.5 w-3.5 text-[#5B1A24]" />
             Audit Log

@@ -25,6 +25,7 @@ import {
   formatMarkdownSpec,
   formatWhatsAppExport,
 } from "@/lib/exporters";
+import { VerbaMark } from "@/components/VerbaMark";
 import type {
   DeliverableItem,
   EditableBrief,
@@ -76,13 +77,14 @@ const SINGLE_FIELDS: Array<{
   key: keyof Omit<EditableBrief, "deliverables">;
   label: string;
   multiline?: boolean;
+  fullWidth?: boolean;
 }> = [
-  { key: "goal", label: "Project Goal", multiline: true },
-  { key: "target_users", label: "Target Users" },
-  { key: "scope", label: "Confirmed Scope", multiline: true },
+  { key: "goal", label: "Project Goal", multiline: true, fullWidth: true },
   { key: "timeline", label: "Timeline & Milestones" },
+  { key: "target_users", label: "Target Audience" },
   { key: "content_ownership", label: "Content & Asset Ownership" },
-  { key: "acceptance_criteria", label: "Acceptance Criteria", multiline: true },
+  { key: "acceptance_criteria", label: "Acceptance Criteria" },
+  { key: "scope", label: "Confirmed Scope", multiline: true, fullWidth: true },
 ];
 
 function isUnconfirmed(value: string): boolean {
@@ -458,7 +460,7 @@ export function BriefEditor({
           {SINGLE_FIELDS.map((field) => {
             const val = brief[field.key];
             const unconfirmed = isUnconfirmed(val);
-            const fullWidth = field.multiline;
+            const fullWidth = Boolean(field.fullWidth);
 
             return (
               <div
@@ -937,10 +939,13 @@ export function PrintBriefSheet({
   return (
     <article className="print-only mx-auto max-w-3xl text-[#111111]">
       <header className="border-b-2 border-[#3E1018] pb-3 mb-5">
-        <div className="flex items-baseline justify-between gap-4">
-          <h1 className="font-editorial text-2xl font-bold text-[#3E1018]">
-            Verba — Verified Project Brief
-          </h1>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <VerbaMark size={24} />
+            <h1 className="font-editorial text-2xl font-bold text-[#3E1018]">
+              Verba — Verified Project Brief
+            </h1>
+          </div>
           <span className="font-mono-telemetry text-xs text-[#444444]">
             {revisionLabel ? `${revisionLabel} · ` : ""}Readiness{" "}
             {readiness.score}% · {verificationSummary.verified_quote_count}/

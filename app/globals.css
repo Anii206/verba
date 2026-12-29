@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f6f1e9;
-  --surface: #fbf8f3;
+  --canvas: #f5efe6;
+  --surface: #fffdf9;
   --well: #efe7da;
   --border: #ddd0bc;
-  --border-hairline: rgba(62, 16, 24, 0.11);
+  --border-hairline: #ddd0bc;
   --ink: #1f1714;
   --ink-muted: #62564e;
   --maroon: #5b1a24;
   --maroon-deep: #3e1018;
+  --oxblood: #2b0c12;
   --maroon-soft: #f7eaec;
 
   --verba-paper: var(--canvas);
@@ -39,12 +40,24 @@ body {
 }
 
 body {
+  position: relative;
   background-image: radial-gradient(
     ellipse 85% 360px at 50% -110px,
-    rgba(91, 26, 36, 0.045),
+    rgba(74, 18, 28, 0.05),
     transparent 74%
   );
   background-repeat: no-repeat;
+}
+
+/* Tactile 2.5% SVG paper grain overlay across canvas */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
 }
 
 /* Custom warm-parchment scrollbars (Windows Chrome/Edge & Firefox) */
@@ -90,8 +103,24 @@ body {
   background-color: var(--surface);
   border: 1px solid var(--border-hairline);
   box-shadow:
-    0 1px 2px rgba(31, 23, 20, 0.035),
-    0 10px 24px -18px rgba(62, 16, 24, 0.13);
+    0 1px 2px rgba(43, 12, 18, 0.05),
+    0 12px 32px -12px rgba(43, 12, 18, 0.09);
+}
+
+.verba-cta-primary {
+  background: linear-gradient(180deg, #5b1a24 0%, #3e1018 100%);
+  color: #fffdf9;
+  border: 1px solid #3e1018;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 249, 0.22),
+    0 2px 6px rgba(43, 12, 18, 0.22);
+}
+
+.verba-cta-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #661e29 0%, #360d14 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 249, 0.26),
+    0 6px 14px -4px rgba(43, 12, 18, 0.34);
 }
 
 .verba-interactive {
@@ -174,9 +203,11 @@ body {
   .verba-fade-in,
   .verba-interactive,
   .verba-ring-progress,
-  .verba-skeleton-line {
+  .verba-skeleton-line,
+  .verba-cta-primary {
     animation: none !important;
     transition: none !important;
+    transform: none !important;
   }
 }
 
@@ -196,6 +227,10 @@ body {
     color: #111111 !important;
     border-top: none !important;
     font-size: 11pt;
+  }
+
+  body::before {
+    display: none !important;
   }
 
   .verba-sheet {
