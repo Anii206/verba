@@ -70,12 +70,12 @@ export function GuardrailBar({
   return (
     <section
       aria-label="Rust/WASM Guardrail Readout"
-      className="verba-obsidian-surface verba-fade-in rounded-[24px] border border-white/[0.08] bg-[#11131D] px-5 py-3.5 text-[#FFFFFF] shadow-[0_8px_28px_-10px_rgba(17,19,29,0.32)] sm:px-6"
+      className="verba-obsidian-surface verba-glass-obsidian verba-fade-in rounded-[24px] px-5 py-3.5 text-[#FFFFFF] lg:sticky lg:top-[72px] lg:z-20 sm:px-6"
     >
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
         {/* Left Group: Obsidian Integrity & Readiness Summary */}
         <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.12] bg-white/[0.08] px-3 py-1 text-xs font-semibold text-[#FFFFFF]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.13] bg-white/[0.08] px-3 py-1 text-xs font-semibold text-[#FFFFFF]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#F5A623]" />
             Rust/WASM Guardrail
           </span>

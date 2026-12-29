@@ -889,7 +889,7 @@ export function VerbaWorkspace() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F6F8] text-[#11131D]">
+    <div className="min-h-screen bg-transparent text-[#11131D]">
       <div className="no-print">
         {/* Hidden file input for portable .verba.json snapshot import */}
         <input
@@ -901,8 +901,8 @@ export function VerbaWorkspace() {
           aria-label="Open .verba.json snapshot file"
         />
 
-        {/* Neo-Minimalist Gallery White Masthead */}
-        <header className="border-b border-black/[0.06] bg-[#FFFFFF]">
+        {/* Neo-Minimalist Sticky Frosted Gallery White Masthead */}
+        <header className="sticky top-0 z-30 border-b border-[#11131D]/[0.06] bg-white/75 backdrop-blur-md">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <VerbaMark size={28} />
@@ -927,7 +927,7 @@ export function VerbaWorkspace() {
                     ? "Local Rust/WebAssembly verification core is warmed and ready"
                     : "Initializing local Rust/WebAssembly verification core"
                 }
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3 py-1 font-mono-telemetry text-[11px] font-medium text-[#6B7280]"
+                className="verba-glass-pill inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 font-mono-telemetry text-[11px] font-medium text-[#6B7280]"
               >
                 <span
                   aria-hidden="true"
@@ -941,7 +941,7 @@ export function VerbaWorkspace() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3.5 py-1.5 text-xs font-medium text-[#11131D] hover:bg-[#E7E9EE]"
+                className="verba-glass-pill verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[#11131D] hover:bg-white/95"
               >
                 <FolderOpen className="h-3.5 w-3.5 text-[#6B7280]" />
                 Open .verba.json
@@ -1046,7 +1046,7 @@ export function VerbaWorkspace() {
         ) : (
           <section
             aria-label="Client Request Input"
-            className="verba-sheet rounded-[28px] p-6 sm:p-7"
+            className="verba-glass-light rounded-[28px] p-6 sm:p-7"
           >
             {/* Minimal Top Row */}
             <div className="mb-3.5 flex items-center justify-between gap-3">
@@ -1087,7 +1087,7 @@ export function VerbaWorkspace() {
                 }
               }}
               placeholder="Paste a WhatsApp message, email, or messy project note here..."
-              className="verba-scroll verba-interactive min-h-[156px] w-full rounded-[18px] border border-black/[0.06] bg-[#F7F8FA] p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none sm:p-5"
+              className="verba-scroll verba-interactive min-h-[156px] w-full rounded-[18px] border border-[#11131D]/[0.06] bg-white/85 p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none sm:p-5"
             />
 
             {/* Clean Bottom Action Bar */}
@@ -1180,7 +1180,7 @@ export function VerbaWorkspace() {
             {preflightState && (
               <div
                 aria-live="polite"
-                className="verba-obsidian-surface verba-fade-in mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-[#11131D] px-4 py-2.5 text-[11px] text-[#D1D5DB]"
+                className="verba-obsidian-surface verba-glass-obsidian verba-fade-in mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[18px] px-4 py-2.5 text-[11px] text-[#D1D5DB]"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-[#FFFFFF]">
@@ -1258,7 +1258,7 @@ export function VerbaWorkspace() {
                     className={`verba-interactive group flex cursor-pointer items-center justify-between gap-4 rounded-[22px] p-5 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                       isSelected
                         ? "verba-obsidian-silk text-[#FFFFFF] shadow-[0_10px_28px_-10px_rgba(17,19,29,0.45)]"
-                        : "verba-sheet text-[#11131D] hover:-translate-y-[1px] hover:border-black/[0.12] hover:shadow-[0_6px_20px_-8px_rgba(17,19,29,0.1)]"
+                        : "border border-[#11131D]/[0.06] bg-white/80 text-[#11131D] backdrop-blur-[8px] shadow-[0_4px_20px_-8px_rgba(17,19,29,0.06)] hover:-translate-y-[1px] hover:border-black/[0.12] hover:bg-white/95 hover:shadow-[0_6px_20px_-8px_rgba(17,19,29,0.1)]"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -1725,7 +1725,7 @@ export function VerbaWorkspace() {
             <div
               role="tablist"
               aria-label="Workspace Sections"
-              className="sticky top-2 z-20 grid grid-cols-3 gap-1 rounded-full bg-[#F2F3F6] p-1 shadow-xs lg:hidden"
+              className="verba-glass-light sticky top-[106px] z-20 grid grid-cols-3 gap-1 rounded-full p-1 sm:top-[72px] lg:hidden"
             >
               {(
                 [
@@ -1778,7 +1778,7 @@ export function VerbaWorkspace() {
             <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
               {/* Left Column: Pinned Original Message */}
               <div
-                className={`verba-fade-in verba-stagger-1 lg:col-span-5 lg:sticky lg:top-6 ${
+                className={`verba-fade-in verba-stagger-1 lg:col-span-5 lg:sticky lg:top-[152px] ${
                   mobileTab === "source" ? "block" : "hidden lg:block"
                 }`}
               >

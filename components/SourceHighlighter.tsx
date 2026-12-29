@@ -324,7 +324,7 @@ export function SourceHighlighter({
         )}
       </header>
 
-      <div className="verba-scroll max-h-[420px] overflow-y-auto px-6 py-5 text-[15px] leading-[1.9] text-[#11131D] whitespace-pre-wrap break-words [overflow-wrap:anywhere] sm:px-7 lg:max-h-[calc(100vh-14.5rem)]">
+      <div className="verba-scroll max-h-[420px] overflow-y-auto px-6 py-5 text-[15px] leading-[1.9] text-[#11131D] whitespace-pre-wrap break-words [overflow-wrap:anywhere] sm:px-7 lg:max-h-[calc(100vh-18rem)]">
         <div className="border-l-[2px] border-[#11131D]/15 pl-4">
         {segments.map((seg, idx) => {
           const sectionStart =
@@ -453,12 +453,12 @@ export function SourceHighlighter({
           role="dialog"
           aria-label={`Clarification prompt for ${popover.term.term}`}
           style={{ top: `${popover.top}px`, left: `${popover.left}px` }}
-          className="verba-fade-in absolute z-30 w-[min(316px,calc(100%-24px))] rounded-[18px] border border-black/[0.08] bg-[#FFFFFF] p-4 shadow-[0_14px_34px_-8px_rgba(17,19,29,0.22),0_2px_6px_-1px_rgba(17,19,29,0.06)]"
+          className="verba-fade-in verba-glass-light absolute z-30 w-[min(316px,calc(100%-24px))] rounded-[18px] p-4 shadow-[0_14px_34px_-8px_rgba(17,19,29,0.22),0_2px_6px_-1px_rgba(17,19,29,0.06)]"
         >
           <span
             aria-hidden="true"
             style={{ left: `${popover.caretLeft}px` }}
-            className={`absolute h-2.5 w-2.5 rotate-45 border-black/[0.08] bg-[#FFFFFF] ${
+            className={`absolute h-2.5 w-2.5 rotate-45 border-black/[0.08] bg-white/85 ${
               popover.placement === "below"
                 ? "-top-[6px] border-t border-l"
                 : "-bottom-[6px] border-r border-b"

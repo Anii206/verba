@@ -391,7 +391,7 @@ export function BriefEditor({
       {isPreviewOpen && (
         <div
           ref={previewPanelRef}
-          className="verba-fade-in border-b border-black/[0.06] bg-[#F6F6F8] p-4"
+          className="verba-fade-in verba-glass-light mx-6 my-4 rounded-[20px] p-4 sm:mx-7"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">

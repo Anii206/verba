@@ -112,7 +112,7 @@ export function GuardrailAuditDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/70 backdrop-blur-[6px] sm:items-stretch"
+      className="fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/65 backdrop-blur-[10px] sm:items-stretch"
       role="dialog"
       aria-modal="true"
       aria-label="Rust/WASM Guardrail Audit Log"
@@ -122,9 +122,9 @@ export function GuardrailAuditDrawer({
         }
       }}
     >
-      <aside className="verba-fade-in flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[32px] bg-[#FFFFFF] shadow-2xl sm:h-full sm:max-h-none sm:rounded-t-none sm:rounded-l-[32px]">
-        {/* Sheet Header with centered dark status pill and 40px circular close button */}
-        <header className="border-b border-black/[0.06] bg-[#FFFFFF] px-5 pt-4 pb-4 sm:px-7">
+      <aside className="verba-fade-in verba-scroll flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-t-[32px] bg-[#F6F6F8] shadow-2xl sm:h-full sm:max-h-none sm:rounded-t-none sm:rounded-l-[32px]">
+        {/* Frosted Sticky Sheet Header with centered dark status pill and 40px circular close button */}
+        <header className="sticky top-0 z-10 border-b border-black/[0.06] bg-white/85 px-5 pt-4 pb-4 backdrop-blur-md sm:px-7">
           <div className="mb-3 flex items-center justify-between gap-3">
             <span className="h-10 w-10 shrink-0" aria-hidden="true" />
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#11131D] px-3.5 py-1 font-mono-telemetry text-[11px] font-semibold tracking-wider text-[#FFFFFF]">
@@ -158,8 +158,8 @@ export function GuardrailAuditDrawer({
           </div>
         </header>
 
-        {/* Scrollable Body */}
-        <div className="verba-scroll flex-1 space-y-4 overflow-y-auto bg-[#F6F6F8] p-4 sm:p-6">
+        {/* Scrollable Content */}
+        <div className="flex-1 space-y-4 p-4 sm:p-6">
           {/* Telemetry Header */}
           <section className="verba-sheet rounded-[20px] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
