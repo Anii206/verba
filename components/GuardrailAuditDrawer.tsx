@@ -151,7 +151,7 @@ export function GuardrailAuditDrawer({
         </header>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+        <div className="verba-scroll flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {/* Telemetry Header */}
           <section className="verba-sheet rounded-xl p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

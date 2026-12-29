@@ -267,114 +267,121 @@ export function BriefEditor({
       aria-label="Editable Verified Brief"
       className="verba-sheet rounded-xl"
     >
-      <header className="space-y-3 rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
-              Verified Project Brief
-            </h2>
-            <p className="text-xs text-[#62564E]">
-              Inline-editable · Unstated fields remain{" "}
-              <span className="font-medium text-[#8A4B08]">To be confirmed</span>
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {sealInfo && sealInfo.status !== "tampered" && (
-              <button
-                type="button"
-                onClick={handleCopySealHash}
-                title={`Click to copy SHA-256: ${sealInfo.computedSha256}`}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2.5 py-1.5 font-mono-telemetry text-[11px] font-semibold text-[#184B2E] transition hover:border-[#1F5E3B]"
-              >
-                {copiedSeal ? (
-                  <Check className="h-3.5 w-3.5" />
-                ) : (
-                  <Lock className="h-3 w-3" />
-                )}
-                {copiedSeal ? "Copied" : sealInfo.sealCode}
-              </button>
-            )}
-
-            {onSaveSnapshot && (
-              <button
-                type="button"
-                disabled={isSavingSnapshot}
-                onClick={onSaveSnapshot}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Download className="h-3.5 w-3.5 text-[#5B1A24]" />
-                {isSavingSnapshot ? "Sealing..." : "Save .verba.json"}
-              </button>
-            )}
-
-            <button
-              ref={previewToggleRef}
-              type="button"
-              onClick={() => setIsPreviewOpen((prev) => !prev)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                isPreviewOpen
-                  ? "border-[#5B1A24] bg-[#F7EAEC] text-[#5B1A24]"
-                  : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {isPreviewOpen ? "Hide Preview" : "Preview Export"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
-            >
-              <Printer className="h-3.5 w-3.5 text-[#5B1A24]" />
-              Print / PDF
-            </button>
-          </div>
+      <header className="space-y-3 rounded-t-xl border-b border-[rgba(62,16,24,0.11)] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
+            Verified Project Brief
+          </h2>
+          <p className="text-xs text-[#62564E]">
+            Inline-editable · Unstated fields remain{" "}
+            <span className="font-medium text-[#8A4B08]">To be confirmed</span>
+          </p>
         </div>
 
-        {/* Multi-Channel Quick Copy Bar */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#62564E]">
-            Copy as:
-          </span>
-          {(
-            [
-              {
-                id: "whatsapp",
-                label: "WhatsApp / Chat",
-                icon: MessageSquare,
-              },
-              { id: "email", label: "Email", icon: Mail },
-              { id: "markdown", label: "Markdown Spec", icon: FileCode2 },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => {
-            const copied = copiedChannel === id;
-            return (
+        {/* Grouped Action Toolbar: Share Reply | Document & Integrity */}
+        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[rgba(62,16,24,0.09)] pt-2.5 sm:flex-nowrap">
+          {/* Group 1: Share Reply */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#62564E]">
+              Share Reply
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "whatsapp", label: "WhatsApp", icon: MessageSquare },
+                  { id: "email", label: "Email", icon: Mail },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const copied = copiedChannel === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setActiveChannel(id);
+                      handleCopy(id);
+                    }}
+                    className={`verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                      copied
+                        ? "border-[#1F5E3B]/40 bg-[#E7F2EB] text-[#184B2E]"
+                        : "border-[rgba(62,16,24,0.14)] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                    }`}
+                  >
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Icon className="h-3.5 w-3.5 text-[#5B1A24]" />
+                    )}
+                    {copied ? "Copied" : label}
+                  </button>
+                );
+              })}
+
               <button
-                key={id}
+                ref={previewToggleRef}
                 type="button"
-                onClick={() => {
-                  setActiveChannel(id);
-                  handleCopy(id);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                  copied
-                    ? "border-[#1F5E3B]/40 bg-[#E7F2EB] text-[#184B2E]"
-                    : id === "markdown"
-                    ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9] hover:bg-[#3E1018]"
-                    : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                onClick={() => setIsPreviewOpen((prev) => !prev)}
+                className={`verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                  isPreviewOpen
+                    ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
+                    : "border-[rgba(62,16,24,0.14)] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
                 }`}
               >
-                {copied ? (
-                  <Check className="h-3.5 w-3.5" />
-                ) : (
-                  <Icon className="h-3.5 w-3.5" />
-                )}
-                {copied ? "Copied" : label}
+                <Eye className="h-3.5 w-3.5" />
+                {isPreviewOpen ? "Hide Preview" : "Preview"}
               </button>
-            );
-          })}
+            </div>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="hidden h-9 w-px shrink-0 self-center bg-[rgba(62,16,24,0.14)] sm:block"
+          />
+
+          {/* Group 2: Document & Integrity */}
+          <div className="flex flex-col gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#62564E]">
+              Document &amp; Integrity
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[rgba(62,16,24,0.14)] bg-[#FFFDF9] px-2.5 py-1 text-xs font-medium text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+              >
+                <Printer className="h-3.5 w-3.5 text-[#5B1A24]" />
+                Print / PDF
+              </button>
+
+              {onSaveSnapshot && (
+                <button
+                  type="button"
+                  disabled={isSavingSnapshot}
+                  onClick={onSaveSnapshot}
+                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#5B1A24] bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9] hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {isSavingSnapshot ? "Sealing..." : "Save .verba.json"}
+                </button>
+              )}
+
+              {sealInfo && sealInfo.status !== "tampered" && (
+                <button
+                  type="button"
+                  onClick={handleCopySealHash}
+                  title={`Click to copy SHA-256: ${sealInfo.computedSha256}`}
+                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2.5 py-1 font-mono-telemetry text-[11px] font-semibold text-[#184B2E] hover:border-[#1F5E3B]"
+                >
+                  {copiedSeal ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Lock className="h-3 w-3" />
+                  )}
+                  {copiedSeal ? "Copied SHA-256" : sealInfo.sealCode}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </header>
 
@@ -437,7 +444,7 @@ export function BriefEditor({
             </div>
           </div>
 
-          <pre className="max-h-72 overflow-auto rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] p-3 font-mono-telemetry text-xs leading-relaxed text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          <pre className="verba-scroll max-h-72 overflow-auto rounded-lg border border-[rgba(62,16,24,0.12)] bg-[#FFFDF9] p-3 font-mono-telemetry text-xs leading-relaxed text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {exportPayloads[activeChannel]}
           </pre>
           <span className="sr-only" aria-live="polite">
@@ -458,8 +465,8 @@ export function BriefEditor({
                 key={field.key}
                 className={`verba-interactive rounded-lg border border-l-[3px] p-3 ${
                   unconfirmed
-                    ? "border-[#E6C596] border-l-[#C9832B] bg-[#FDF8EE]"
-                    : "border-[#E2D6C3] border-l-[#1F5E3B]/55 bg-[#F6F1E9]/45"
+                    ? "border-dashed border-[#D8B480] border-l-[#B87314] bg-[#FDF8EE]"
+                    : "border-[rgba(62,16,24,0.11)] border-l-[#1F5E3B]/65 bg-[#FFFDF9] shadow-[0_1px_2px_rgba(31,23,20,0.03)]"
                 } ${fullWidth ? "sm:col-span-2" : ""}`}
               >
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -469,9 +476,14 @@ export function BriefEditor({
                   >
                     {field.label}
                   </label>
-                  {unconfirmed && (
-                    <span className="rounded-full border border-[#D8B480] bg-[#FDF1DC] px-2 py-0.5 text-[11px] font-semibold text-[#8A4B08]">
+                  {unconfirmed ? (
+                    <span className="rounded-full border border-dashed border-[#C9832B] bg-[#FDF1DC] px-2 py-0.5 text-[11px] font-semibold text-[#8A4B08]">
                       To be confirmed
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#1F5E3B]/25 bg-[#E7F2EB]/80 px-2 py-0.5 text-[10px] font-semibold text-[#184B2E]">
+                      <Check className="h-2.5 w-2.5" />
+                      Confirmed
                     </span>
                   )}
                 </div>
@@ -485,7 +497,11 @@ export function BriefEditor({
                     onChange={(e) =>
                       !readOnly && handleFieldChange(field.key, e.target.value)
                     }
-                    className="w-full resize-y rounded-md border border-transparent bg-[#FFFDF9]/80 px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
+                    className={`verba-interactive w-full resize-y rounded-md px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border focus:border-solid focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
+                      unconfirmed
+                        ? "border-0 border-b border-dashed border-[#C9832B]/80 bg-[#FFFDF9]/90"
+                        : "border border-transparent bg-[#F6F1E9]/35"
+                    }`}
                   />
                 ) : (
                   <input
@@ -496,7 +512,11 @@ export function BriefEditor({
                     onChange={(e) =>
                       !readOnly && handleFieldChange(field.key, e.target.value)
                     }
-                    className="w-full rounded-md border border-transparent bg-[#FFFDF9]/80 px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
+                    className={`verba-interactive w-full rounded-md px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border focus:border-solid focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
+                      unconfirmed
+                        ? "border-0 border-b border-dashed border-[#C9832B]/80 bg-[#FFFDF9]/90"
+                        : "border border-transparent bg-[#F6F1E9]/35"
+                    }`}
                   />
                 )}
               </div>

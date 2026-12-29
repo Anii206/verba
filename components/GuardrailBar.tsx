@@ -70,24 +70,19 @@ export function GuardrailBar({
   return (
     <section
       aria-label="Rust/WASM Guardrail Readout"
-      className="verba-sheet verba-fade-in rounded-xl px-4 py-3 sm:px-5"
+      className="verba-sheet verba-fade-in rounded-xl px-4 py-2.5 sm:px-5"
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        {/* Left Group: Guardrail Identity, Timing, Readiness Meter & Model */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5B1A24] px-3 py-1 text-xs font-semibold text-[#FFFDF9]">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        {/* Left Group: Integrity & Readiness Summary */}
+        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Rust/WASM Guardrail
           </span>
 
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#DDD0BC] bg-[#EFE7DA] px-2.5 py-1 font-mono-telemetry text-xs font-medium text-[#3E1018]">
-            <Cpu className="h-3 w-3 text-[#5B1A24]" />
-            {executionMs.toFixed(2)} ms
-          </span>
-
           <span
             title={`${readiness.tbc_fields} TBC brief fields · ${readiness.blocking_unknowns} blocking unknowns`}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono-telemetry text-xs font-semibold ${readinessChipStyle(
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono-telemetry text-xs font-semibold ${readinessChipStyle(
               readiness.score
             )}`}
           >
@@ -115,18 +110,11 @@ export function GuardrailBar({
                 strokeDasharray={circumference}
                 strokeDashoffset={strokeOffset}
                 strokeLinecap="round"
+                className="verba-ring-progress"
               />
             </svg>
             Readiness {readiness.score}%
           </span>
-
-          {contradictions.count > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#B95B66]/45 bg-[#F9E6E8] px-2.5 py-1 text-xs font-semibold text-[#7E1D2A]">
-              <GitCompareArrows className="h-3.5 w-3.5" />
-              {contradictions.count}{" "}
-              {contradictions.count === 1 ? "conflict" : "conflicts"} flagged
-            </span>
-          )}
 
           <span
             title={
@@ -134,63 +122,96 @@ export function GuardrailBar({
                 ? describeFallbackReason(fallbackReason)
                 : `Live AI model: ${model}`
             }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+            className={`inline-flex max-w-[205px] items-center gap-1.5 truncate rounded-full border px-2.5 py-1 text-xs font-medium ${
               mode === "fallback"
                 ? "border-[#D8B480] bg-[#FDF1DC] text-[#7A4106]"
                 : "border-[#1F5E3B]/30 bg-[#E7F2EB] text-[#184B2E]"
             }`}
           >
-            {mode === "fallback"
-              ? "Offline Deterministic Mode"
-              : `Live AI · ${model}`}
+            <span className="truncate">
+              {mode === "fallback"
+                ? "Offline Mode"
+                : `Live AI · ${model}`}
+            </span>
           </span>
+
+          {contradictions.count > 0 && (
+            <span
+              title={`${contradictions.count} internal ${
+                contradictions.count === 1 ? "contradiction" : "contradictions"
+              } flagged`}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#B95B66]/45 bg-[#F9E6E8] px-2.5 py-1 text-xs font-semibold text-[#7E1D2A]"
+            >
+              <GitCompareArrows className="h-3.5 w-3.5" />
+              {contradictions.count}{" "}
+              {contradictions.count === 1 ? "conflict" : "conflicts"}
+            </span>
+          )}
         </div>
 
-        {/* Right Group: Compact Telemetry Stats + Audit Log Trigger */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E7DEC9] pt-2.5 text-xs lg:justify-end lg:border-t-0 lg:pt-0 sm:gap-4 sm:text-[13px]">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <div className="flex items-center gap-1.5 text-[#184B2E]">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
-                <strong className="font-mono-telemetry font-semibold">
-                  {summary.verified_quote_count}/{summary.total_requirements}
-                </strong>{" "}
-                quotes verified
-              </span>
-            </div>
+        {/* Hairline Separator */}
+        <div
+          aria-hidden="true"
+          className="hidden h-5 w-px shrink-0 bg-[rgba(62,16,24,0.12)] lg:block"
+        />
 
-            <div className="flex items-center gap-1.5 text-[#8A4B08]">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>
-                <strong className="font-mono-telemetry font-semibold">
-                  {vagueScan.count}
-                </strong>{" "}
-                vague {vagueScan.count === 1 ? "term" : "terms"} flagged
-              </span>
-            </div>
+        {/* Right Group: Compact Telemetry + Audit Log CTA */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[rgba(62,16,24,0.11)] pt-2 text-xs lg:flex-nowrap lg:justify-end lg:border-t-0 lg:pt-0 lg:gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:flex-nowrap">
+            <span
+              title={`Rust/WASM verification ran in ${executionMs.toFixed(2)} ms`}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[rgba(62,16,24,0.11)] bg-[#EFE7DA]/75 px-2 py-0.5 font-mono-telemetry text-[11px] font-medium text-[#3E1018]"
+            >
+              <Cpu className="h-3 w-3 text-[#5B1A24]" />
+              {executionMs.toFixed(2)} ms
+            </span>
 
-            <div
-              className={`flex items-center gap-1.5 ${
+            <span
+              title={`${summary.verified_quote_count} of ${summary.total_requirements} quotes verified`}
+              className="inline-flex items-center gap-1 whitespace-nowrap text-[#184B2E]"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <strong className="font-mono-telemetry font-semibold">
+                {summary.verified_quote_count}/{summary.total_requirements}
+              </strong>{" "}
+              quotes
+            </span>
+
+            <span
+              title={`${vagueScan.count} vague ${
+                vagueScan.count === 1 ? "term" : "terms"
+              } flagged`}
+              className="inline-flex items-center gap-1 whitespace-nowrap text-[#8A4B08]"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <strong className="font-mono-telemetry font-semibold">
+                {vagueScan.count}
+              </strong>{" "}
+              vague
+            </span>
+
+            <span
+              title={`${summary.downgraded_count} AI-assumed ${
+                summary.downgraded_count === 1 ? "item" : "items"
+              } downgraded`}
+              className={`inline-flex items-center gap-1 whitespace-nowrap ${
                 summary.downgraded_count > 0
                   ? "font-semibold text-[#7E1D2A]"
                   : "text-[#62564E]"
               }`}
             >
-              <ShieldAlert className="h-4 w-4 shrink-0" />
-              <span>
-                <strong className="font-mono-telemetry">
-                  {summary.downgraded_count}
-                </strong>{" "}
-                AI-assumed{" "}
-                {summary.downgraded_count === 1 ? "item" : "items"} downgraded
-              </span>
-            </div>
+              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+              <strong className="font-mono-telemetry font-semibold">
+                {summary.downgraded_count}
+              </strong>{" "}
+              downgraded
+            </span>
           </div>
 
           <button
             type="button"
             onClick={onOpenAuditDrawer}
-            className="verba-interactive inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD0BC] bg-[#EFE7DA] px-3 py-1.5 text-xs font-semibold text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+            className="verba-interactive inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[rgba(62,16,24,0.16)] bg-[#EFE7DA] px-3 py-1 text-xs font-semibold text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
           >
             <ClipboardList className="h-3.5 w-3.5 text-[#5B1A24]" />
             Audit Log

@@ -31,11 +31,15 @@ interface VerbaWasmModule {
   verify_snapshot_seal: (payloadJson: string, expectedSha256: string) => string;
 }
 
-export function warmUpVerbaWasm(): void {
-  if (typeof window === "undefined") return;
-  loadVerbaWasm().catch(() => {
+export async function warmUpVerbaWasm(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    await loadVerbaWasm();
+    return true;
+  } catch {
     // Warm-up failure will surface cleanly when explicit verification runs
-  });
+    return false;
+  }
 }
 
 let wasmModulePromise: Promise<VerbaWasmModule> | null = null;
