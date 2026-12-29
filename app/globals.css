@@ -1,24 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --verba-paper: #f6f1e9;
-  --verba-paper-alt: #efe7da;
-  --verba-sheet: #fffdf9;
-  --verba-border: #dfd3c0;
-  --verba-ink: #1f1b18;
-  --verba-ink-muted: #62564e;
-  --verba-maroon: #5b1a24;
-  --verba-maroon-deep: #3e1018;
-  --verba-maroon-soft: #f7eaec;
-  --verba-font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
-  --verba-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --verba-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --canvas: #f6f1e9;
+  --surface: #fbf8f3;
+  --well: #efe7da;
+  --border: #ddd0bc;
+  --ink: #1f1714;
+  --ink-muted: #62564e;
+  --maroon: #5b1a24;
+  --maroon-deep: #3e1018;
+  --maroon-soft: #f7eaec;
+
+  --verba-paper: var(--canvas);
+  --verba-paper-alt: var(--well);
+  --verba-sheet: var(--surface);
+  --verba-border: var(--border);
+  --verba-ink: var(--ink);
+  --verba-ink-muted: var(--ink-muted);
+  --verba-maroon: var(--maroon);
+  --verba-maroon-deep: var(--maroon-deep);
+  --verba-maroon-soft: var(--maroon-soft);
+
+  --verba-font-serif: var(--font-serif), "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --verba-font-sans: var(--font-sans), "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --verba-font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
 body {
-  background-color: var(--verba-paper);
-  color: var(--verba-ink);
+  background-color: var(--canvas);
+  color: var(--ink);
   font-family: var(--verba-font-sans);
   -webkit-font-smoothing: antialiased;
 }
@@ -29,6 +40,21 @@ body {
 
 .font-mono-telemetry {
   font-family: var(--verba-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.verba-sheet {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px rgba(31, 23, 20, 0.04),
+    0 10px 26px -18px rgba(62, 16, 24, 0.14);
+}
+
+.verba-interactive {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes verba-pulse-highlight {
@@ -44,7 +70,7 @@ body {
 @keyframes verba-fade-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -57,12 +83,13 @@ body {
 }
 
 .verba-fade-in {
-  animation: verba-fade-in 0.16s ease-out both;
+  animation: verba-fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .highlight-active,
-  .verba-fade-in {
+  .verba-fade-in,
+  .verba-interactive {
     animation: none !important;
     transition: none !important;
   }
@@ -81,7 +108,14 @@ body {
   body {
     background: #ffffff !important;
     color: #111111 !important;
+    border-top: none !important;
     font-size: 11pt;
+  }
+
+  .verba-sheet {
+    background: #ffffff !important;
+    border-color: #cccccc !important;
+    box-shadow: none !important;
   }
 
   .no-print {

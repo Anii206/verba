@@ -41,7 +41,7 @@ export function RevisionDiffPanel({
   return (
     <section
       aria-label="Revision Convergence Summary"
-      className="verba-fade-in rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] px-4 py-3 shadow-xs"
+      className="verba-sheet verba-fade-in rounded-xl px-4 py-3 sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -62,10 +62,10 @@ export function RevisionDiffPanel({
                   key={rev.id}
                   type="button"
                   onClick={() => onSelectRevision(idx)}
-                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                  className={`verba-interactive cursor-pointer rounded-full border px-2.5 py-0.5 font-mono-telemetry text-xs font-semibold ${
                     active
                       ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
-                      : "border-[#DFD3C0] bg-[#F6F1E9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                      : "border-[#DDD0BC] bg-[#F6F1E9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
                   }`}
                 >
                   Rev {rev.roundNumber}
@@ -124,7 +124,7 @@ export function RevisionDiffPanel({
             <button
               type="button"
               onClick={() => setExpanded((e) => !e)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA] px-2.5 py-1 text-xs font-semibold text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+              className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DDD0BC] bg-[#EFE7DA] px-2.5 py-1 text-xs font-semibold text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
             >
               {expanded ? (
                 <>

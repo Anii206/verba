@@ -902,20 +902,21 @@ export function VerbaWorkspace() {
         />
 
         {/* Editorial Masthead */}
-        <header className="border-b border-[#DFD3C0] bg-[#EFE7DA]/80">
+        <header className="border-b border-[#DDD0BC] bg-[#EFE7DA]/75">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-            <div>
-              <div className="flex items-baseline gap-3">
-                <h1 className="font-editorial text-3xl font-bold tracking-tight text-[#3E1018]">
+            <div className="max-w-2xl">
+              <div className="flex items-center gap-3">
+                <h1 className="font-editorial text-3xl font-semibold tracking-[-0.02em] text-[#3E1018] sm:text-[2.15rem]">
                   Verba
                 </h1>
-                <span className="rounded-full border border-[#5B1A24]/25 bg-[#F7EAEC] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24]">
+                <span className="rounded-full border border-[#5B1A24]/25 bg-[#F7EAEC] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B1A24]">
                   Rust/WASM Verified
                 </span>
               </div>
-              <p className="mt-0.5 text-sm text-[#62564E]">
-                Turn ambiguous client messages into quote-verified project briefs
-                without AI scope hallucinations.
+              <p className="mt-1 text-sm leading-snug text-[#5C5048]">
+                {hasResult
+                  ? "Turn ambiguous client messages into quote-verified project briefs without AI scope hallucinations."
+                  : "Paste messy WhatsApp chats or emails and ship quote-verified, tamper-evident project briefs—never invented AI claims."}
               </p>
             </div>
 
@@ -924,7 +925,7 @@ export function VerbaWorkspace() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                  className="verba-interactive inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD0BC] bg-[#FBF8F3] px-3 py-1.5 text-xs font-medium text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
                 >
                   <FolderOpen className="h-3.5 w-3.5 text-[#5B1A24]" />
                   Open .verba.json
@@ -932,31 +933,31 @@ export function VerbaWorkspace() {
                 <button
                   type="button"
                   onClick={() => setIsReplyComposerOpen((o) => !o)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`verba-interactive inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                     isReplyComposerOpen
                       ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
-                      : "border-[#5B1A24]/40 bg-[#F7EAEC] text-[#5B1A24] hover:border-[#5B1A24] hover:bg-[#5B1A24] hover:text-[#FFFDF9]"
+                      : "border-[#5B1A24]/35 bg-[#F7EAEC] text-[#5B1A24] hover:border-[#5B1A24] hover:bg-[#5B1A24] hover:text-[#FFFDF9]"
                   }`}
                 >
                   <MessageSquarePlus className="h-3.5 w-3.5" />
                   + Client Reply
                 </button>
                 {confirmDiscard ? (
-                  <div className="verba-fade-in flex items-center gap-2 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8] px-3 py-1.5 text-xs">
+                  <div className="verba-fade-in flex min-h-[38px] items-center gap-2 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8] px-3 py-1.5 text-xs">
                     <span className="font-semibold text-[#7E1D2A]">
                       Discard edits?
                     </span>
                     <button
                       type="button"
                       onClick={handleClear}
-                      className="cursor-pointer rounded bg-[#5B1A24] px-2 py-0.5 font-semibold text-[#FFFDF9] hover:bg-[#3E1018]"
+                      className="cursor-pointer rounded bg-[#5B1A24] px-2.5 py-0.5 font-semibold text-[#FFFDF9] hover:bg-[#3E1018]"
                     >
                       Yes
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDiscard(false)}
-                      className="cursor-pointer rounded border border-[#DFD3C0] bg-[#FFFDF9] px-2 py-0.5 font-medium text-[#3E1018] hover:bg-[#EFE7DA]"
+                      className="cursor-pointer rounded border border-[#DDD0BC] bg-[#FBF8F3] px-2.5 py-0.5 font-medium text-[#3E1018] hover:bg-[#EFE7DA]"
                     >
                       Cancel
                     </button>
@@ -965,7 +966,7 @@ export function VerbaWorkspace() {
                   <button
                     type="button"
                     onClick={handleRequestNewMessage}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                    className="verba-interactive inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD0BC] bg-[#FBF8F3] px-3 py-1.5 text-xs font-medium text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     New Message
@@ -976,15 +977,15 @@ export function VerbaWorkspace() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {/* Composer + Sample Requests (collapses into compact single-row preview bar once results load) */}
         {hasResult && !isComposerExpanded ? (
           <section
             aria-label="Client Request Preview"
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] px-4 py-2.5 shadow-xs"
+            className="verba-sheet flex items-center justify-between gap-3 rounded-xl px-4 py-2.5"
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="shrink-0 rounded-full border border-[#DFD3C0] bg-[#EFE7DA] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24]">
+              <span className="shrink-0 rounded-full border border-[#DDD0BC] bg-[#EFE7DA] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24]">
                 Input
               </span>
               <p className="truncate text-sm text-[#4B413B]">
@@ -995,7 +996,7 @@ export function VerbaWorkspace() {
             <button
               type="button"
               onClick={() => setIsComposerExpanded(true)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA] px-3 py-1.5 text-xs font-semibold text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+              className="verba-interactive inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD0BC] bg-[#EFE7DA] px-3 py-1.5 text-xs font-semibold text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
             >
               <PencilLine className="h-3.5 w-3.5 text-[#5B1A24]" />
               Edit message
@@ -1004,12 +1005,12 @@ export function VerbaWorkspace() {
         ) : (
           <section
             aria-label="Client Request Input"
-            className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] p-4 shadow-xs sm:p-5"
+            className="verba-sheet rounded-2xl p-5 sm:p-6"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="client-message-input"
-                className="font-editorial text-lg font-semibold text-[#3E1018]"
+                className="font-editorial text-xl font-semibold tracking-[-0.015em] text-[#3E1018]"
               >
                 Paste Client Message
               </label>
@@ -1031,7 +1032,7 @@ export function VerbaWorkspace() {
 
             <textarea
               id="client-message-input"
-              rows={4}
+              rows={5}
               maxLength={MAX_INPUT_CHARS}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
@@ -1042,7 +1043,7 @@ export function VerbaWorkspace() {
                 }
               }}
               placeholder="Paste a WhatsApp message, email, or messy project note here..."
-              className="w-full rounded-lg border border-[#DFD3C0] bg-[#F6F1E9]/50 p-3 text-[15px] leading-relaxed text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
+              className="verba-interactive w-full rounded-xl border border-[#DDD0BC] bg-[#F6F1E9]/65 p-3.5 text-[15px] leading-relaxed text-[#1F1714] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:ring-2 focus:ring-[#5B1A24]/15 focus:outline-none"
             />
 
             <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#62564E]">
@@ -1106,18 +1107,18 @@ export function VerbaWorkspace() {
                     disabled={isAnalyzing}
                     onClick={() => handleAnalyze(sample.text, sample.id)}
                     title={sample.summary}
-                    className="cursor-pointer rounded-full border border-[#DFD3C0] bg-[#EFE7DA] px-3 py-1 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC] disabled:opacity-50"
+                    className="verba-interactive cursor-pointer rounded-full border border-[#DDD0BC] bg-[#EFE7DA] px-3 py-1.5 text-xs font-medium text-[#3E1018] hover:-translate-y-[1px] hover:border-[#5B1A24] hover:bg-[#F7EAEC] hover:shadow-xs disabled:opacity-50"
                   >
                     {sample.label}
                   </button>
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA] px-3 py-2 text-xs font-semibold text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                  className="verba-interactive inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#DDD0BC] bg-[#EFE7DA] px-3.5 py-2 text-xs font-semibold text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
                 >
                   <FolderOpen className="h-3.5 w-3.5 text-[#5B1A24]" />
                   Open .verba.json
@@ -1127,7 +1128,7 @@ export function VerbaWorkspace() {
                   type="button"
                   disabled={isAnalyzing}
                   onClick={() => handleAnalyze()}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#5B1A24] px-4 py-2 text-sm font-semibold text-[#FFFDF9] shadow-xs transition hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="verba-interactive inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-[#5B1A24] px-4.5 py-2 text-sm font-semibold text-[#FFFDF9] shadow-xs hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                 {isAnalyzing ? (
                   <>
@@ -1221,45 +1222,45 @@ export function VerbaWorkspace() {
         {!hasResult && (
           <section
             aria-label="How Verba works"
-            className="grid gap-3 rounded-xl border border-[#DFD3C0] bg-[#EFE7DA]/55 p-4 sm:grid-cols-3"
+            className="verba-sheet grid grid-cols-1 divide-y divide-[#DDD0BC] rounded-2xl sm:grid-cols-3 sm:divide-x sm:divide-y-0"
           >
-            <div className="flex items-start gap-3">
-              <span className="font-mono-telemetry text-xs font-bold text-[#5B1A24]">
+            <div className="flex items-start gap-3.5 p-5">
+              <span className="font-editorial text-xl font-semibold leading-none text-[#5B1A24]">
                 01
               </span>
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#3E1018]">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#3E1018]">
                   Paste raw request
                 </h2>
-                <p className="mt-0.5 text-xs text-[#62564E]">
+                <p className="mt-1 text-xs leading-relaxed text-[#62564E]">
                   Drop in any messy WhatsApp chat, email, or project note—or pick
                   a sample above.
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <span className="font-mono-telemetry text-xs font-bold text-[#5B1A24]">
+            <div className="flex items-start gap-3.5 p-5">
+              <span className="font-editorial text-xl font-semibold leading-none text-[#5B1A24]">
                 02
               </span>
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#3E1018]">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#3E1018]">
                   Extract structured draft
                 </h2>
-                <p className="mt-0.5 text-xs text-[#62564E]">
+                <p className="mt-1 text-xs leading-relaxed text-[#62564E]">
                   Separates confirmed requirements, unstated fields, and open
                   client questions.
                 </p>
               </div>
             </div>
-            <div className="flex items-start gap-3">
-              <span className="font-mono-telemetry text-xs font-bold text-[#5B1A24]">
+            <div className="flex items-start gap-3.5 p-5">
+              <span className="font-editorial text-xl font-semibold leading-none text-[#5B1A24]">
                 03
               </span>
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#3E1018]">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#3E1018]">
                   Rust/WASM verifies quotes
                 </h2>
-                <p className="mt-0.5 text-xs text-[#62564E]">
+                <p className="mt-1 text-xs leading-relaxed text-[#62564E]">
                   Downgrades ungrounded claims and highlights vague phrases with
                   exact UTF-16 spans.
                 </p>
@@ -1586,14 +1587,14 @@ export function VerbaWorkspace() {
             <div
               role="tablist"
               aria-label="Workspace Sections"
-              className="grid grid-cols-3 gap-1 rounded-xl border border-[#DFD3C0] bg-[#EFE7DA] p-1 lg:hidden"
+              className="grid grid-cols-3 gap-1 rounded-xl border border-[#DDD0BC] bg-[#EFE7DA] p-1 lg:hidden"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={mobileTab === "source"}
                 onClick={() => setMobileTab("source")}
-                className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                className={`verba-interactive min-h-[44px] cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold ${
                   mobileTab === "source"
                     ? "bg-[#5B1A24] text-[#FFFDF9] shadow-xs"
                     : "text-[#3E1018] hover:bg-[#FFFDF9]/60"
@@ -1606,7 +1607,7 @@ export function VerbaWorkspace() {
                 role="tab"
                 aria-selected={mobileTab === "brief"}
                 onClick={() => setMobileTab("brief")}
-                className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                className={`verba-interactive min-h-[44px] cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold ${
                   mobileTab === "brief"
                     ? "bg-[#5B1A24] text-[#FFFDF9] shadow-xs"
                     : "text-[#3E1018] hover:bg-[#FFFDF9]/60"
@@ -1619,7 +1620,7 @@ export function VerbaWorkspace() {
                 role="tab"
                 aria-selected={mobileTab === "questions"}
                 onClick={() => setMobileTab("questions")}
-                className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                className={`verba-interactive min-h-[44px] cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold ${
                   mobileTab === "questions"
                     ? "bg-[#5B1A24] text-[#FFFDF9] shadow-xs"
                     : "text-[#3E1018] hover:bg-[#FFFDF9]/60"
@@ -1676,14 +1677,14 @@ export function VerbaWorkspace() {
                   {/* Verified Requirements Breakdown */}
                   <section
                     aria-label="Verified Requirements Breakdown"
-                    className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
+                    className="verba-sheet verba-fade-in rounded-xl"
                   >
-                    <header className="space-y-2.5 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
+                    <header className="space-y-2.5 rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
+                        <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
                           Extracted Requirements
                         </h2>
-                        <span className="text-xs text-[#62564E]">
+                        <span className="font-mono-telemetry text-xs text-[#62564E]">
                           {wasmResult.verification.summary.verified_quote_count}{" "}
                           verified quotes
                         </span>
@@ -1806,6 +1807,13 @@ export function VerbaWorkspace() {
                               hoveredSpan[0] === req.span[0] &&
                               hoveredSpan[1] === req.span[1];
 
+                            const borderAccent =
+                              req.status === "Confirmed"
+                                ? "border-l-[#1F5E3B]"
+                                : req.status === "Unclear"
+                                ? "border-l-[#C9832B]"
+                                : "border-l-[#7E1D2A]";
+
                             return (
                               <li
                                 key={`${req.title}-${idx}`}
@@ -1818,7 +1826,7 @@ export function VerbaWorkspace() {
                                 onMouseLeave={() => {
                                   if (req.span) setHoveredSpan(null);
                                 }}
-                                className={`p-4 transition ${
+                                className={`verba-interactive border-l-[3px] ${borderAccent} p-4 sm:px-5 ${
                                   isSelected
                                     ? "bg-[#F7EAEC]/65 ring-1 ring-inset ring-[#5B1A24]/35"
                                     : isHovered
@@ -1828,10 +1836,10 @@ export function VerbaWorkspace() {
                               >
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                   <div>
-                                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#62564E]">
+                                    <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6B5D54]">
                                       {req.category}
                                     </span>
-                                    <h3 className="text-[15px] font-semibold text-[#1F1B18]">
+                                    <h3 className="mt-0.5 text-[15.5px] font-semibold tracking-[-0.01em] text-[#1F1714]">
                                       {req.title}
                                     </h3>
                                   </div>

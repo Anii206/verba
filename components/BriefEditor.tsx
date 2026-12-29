@@ -265,12 +265,12 @@ export function BriefEditor({
   return (
     <section
       aria-label="Editable Verified Brief"
-      className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
+      className="verba-sheet rounded-xl"
     >
-      <header className="space-y-3 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <header className="space-y-3 rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
+            <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
               Verified Project Brief
             </h2>
             <p className="text-xs text-[#62564E]">
@@ -456,10 +456,10 @@ export function BriefEditor({
             return (
               <div
                 key={field.key}
-                className={`rounded-lg border p-3 transition ${
+                className={`verba-interactive rounded-lg border border-l-[3px] p-3 ${
                   unconfirmed
-                    ? "border-[#E6C596] bg-[#FDF8EE]"
-                    : "border-[#E7DEC9] bg-[#F6F1E9]/45"
+                    ? "border-[#E6C596] border-l-[#C9832B] bg-[#FDF8EE]"
+                    : "border-[#E2D6C3] border-l-[#1F5E3B]/55 bg-[#F6F1E9]/45"
                 } ${fullWidth ? "sm:col-span-2" : ""}`}
               >
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -703,12 +703,12 @@ export function ClientQuestionsPanel({
   return (
     <section
       aria-label="Prioritized Client Questions"
-      className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
+      className="verba-sheet rounded-xl"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
         <div className="flex items-center gap-2">
           <HelpCircle className="h-4 w-4 text-[#5B1A24]" />
-          <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
+          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
             Client Questions ({unansweredCount} open)
           </h2>
         </div>

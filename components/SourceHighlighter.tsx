@@ -290,12 +290,12 @@ export function SourceHighlighter({
     <section
       ref={cardRef}
       aria-label="Pinned Original Client Message"
-      className="relative flex flex-col rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
+      className="verba-sheet relative flex flex-col rounded-xl"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/80 px-4 py-3">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-[#5B1A24]" />
-          <h2 className="font-editorial text-lg font-semibold tracking-tight text-[#3E1018]">
+          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
             Original Message
           </h2>
         </div>
@@ -311,7 +311,8 @@ export function SourceHighlighter({
         )}
       </header>
 
-      <div className="max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-7 text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[520px]">
+      <div className="max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-[1.85] text-[#1F1714] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[540px]">
+        <div className="border-l-2 border-[#DDD0BC] pl-3.5">
         {segments.map((seg, idx) => {
           const sectionStart =
             sections && sections.length >= 2
@@ -425,7 +426,7 @@ export function SourceHighlighter({
           return (
             <Fragment key={`${seg.start}-${seg.end}-${idx}`}>
               {sectionStart && (
-                <div className="my-2.5 first:mt-0 flex items-center gap-2 border-b border-[#E7DEC9] pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24] select-none">
+                <div className="my-3 first:mt-0 flex items-center gap-2 border-b border-[#DDD0BC] pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B1A24] select-none">
                   <span>{sectionStart.label}</span>
                 </div>
               )}
@@ -433,6 +434,7 @@ export function SourceHighlighter({
             </Fragment>
           );
         })}
+        </div>
       </div>
 
       {/* Inline Vague-Term Editorial Popover */}

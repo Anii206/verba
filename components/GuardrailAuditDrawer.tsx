@@ -124,13 +124,13 @@ export function GuardrailAuditDrawer({
         }
       }}
     >
-      <aside className="verba-fade-in flex h-full w-full max-w-2xl flex-col border-l border-[#DFD3C0] bg-[#F6F1E9] shadow-2xl">
+      <aside className="verba-fade-in flex h-full w-full max-w-2xl flex-col border-l border-[#DDD0BC] bg-[#F6F1E9] shadow-2xl">
         {/* Drawer Header */}
-        <header className="flex items-center justify-between gap-3 border-b border-[#DFD3C0] bg-[#EFE7DA] px-4 py-3.5 sm:px-6">
+        <header className="flex items-center justify-between gap-3 border-b border-[#DDD0BC] bg-[#EFE7DA] px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#5B1A24]" />
-              <h2 className="font-editorial truncate text-xl font-semibold text-[#3E1018]">
+              <h2 className="font-editorial truncate text-xl font-semibold tracking-[-0.015em] text-[#3E1018]">
                 Rust/WASM Guardrail Audit Log
               </h2>
             </div>
@@ -144,7 +144,7 @@ export function GuardrailAuditDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close audit log"
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+            className="verba-interactive inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#DDD0BC] bg-[#FBF8F3] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -153,7 +153,7 @@ export function GuardrailAuditDrawer({
         {/* Scrollable Body */}
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {/* Telemetry Header */}
-          <section className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] p-4 shadow-xs">
+          <section className="verba-sheet rounded-xl p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#5B1A24]">
                 <Cpu className="h-3.5 w-3.5" />
@@ -227,8 +227,8 @@ export function GuardrailAuditDrawer({
           )}
 
           {/* Requirement Audit Table */}
-          <section className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs">
-            <header className="border-b border-[#E7DEC9] bg-[#EFE7DA]/60 px-4 py-2.5 rounded-t-xl">
+          <section className="verba-sheet rounded-xl">
+            <header className="rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/70 px-4 py-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5B1A24]">
                 Per-Requirement Verification Diff (
                 {wasmResult.verification.requirements.length})
@@ -304,7 +304,7 @@ export function GuardrailAuditDrawer({
           </section>
 
           {/* Interactive Guardrail Self-Test */}
-          <section className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] p-4 shadow-xs">
+          <section className="verba-sheet rounded-xl p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#5B1A24]">
