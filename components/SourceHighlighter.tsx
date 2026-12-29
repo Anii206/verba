@@ -5,11 +5,16 @@ import {
   AlertTriangle,
   Check,
   FileText,
+  GitCompareArrows,
   Plus,
   Quote,
   X,
 } from "lucide-react";
-import type { VagueTermMatch, VerifiedRequirement } from "@/lib/schemas";
+import type {
+  ContradictionMatch,
+  VagueTermMatch,
+  VerifiedRequirement,
+} from "@/lib/schemas";
 
 export interface HighlightTarget {
   span: [number, number];
@@ -23,13 +28,20 @@ interface SourceHighlighterProps {
   originalText: string;
   requirements: VerifiedRequirement[];
   vagueTerms: VagueTermMatch[];
+  contradictions: ContradictionMatch[];
   activeHighlight: HighlightTarget | null;
   hoveredSpan: [number, number] | null;
   onHoverSpan: (span: [number, number] | null) => void;
   onSelectQuoteSpan: (reqIndex: number, req: VerifiedRequirement) => void;
+  onSelectContradictionSpan: (
+    span: [number, number],
+    label: string
+  ) => void;
   onSelectVagueTerm: (term: VagueTermMatch) => void;
   onAddQuestionFromVagueTerm: (term: VagueTermMatch) => void;
   isVagueTermAdded: (term: VagueTermMatch) => boolean;
+  onAddQuestionFromContradiction: (item: ContradictionMatch) => void;
+  isContradictionAdded: (item: ContradictionMatch) => boolean;
 }
 
 interface TextSegment {
@@ -153,13 +165,17 @@ export function SourceHighlighter({
   originalText,
   requirements,
   vagueTerms,
+  contradictions,
   activeHighlight,
   hoveredSpan,
   onHoverSpan,
   onSelectQuoteSpan,
+  onSelectContradictionSpan,
   onSelectVagueTerm,
   onAddQuestionFromVagueTerm,
   isVagueTermAdded,
+  onAddQuestionFromContradiction,
+  isContradictionAdded,
 }: SourceHighlighterProps) {
   const cardRef = useRef<HTMLElement | null>(null);
   const activeMarkRef = useRef<HTMLElement | null>(null);
@@ -275,7 +291,7 @@ export function SourceHighlighter({
         )}
       </header>
 
-      <div className="max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-7 text-[#1F1B18] whitespace-pre-wrap break-words lg:max-h-[520px]">
+      <div className="max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-7 text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[520px]">
         {segments.map((seg, idx) => {
           const hasVague = Boolean(seg.vagueTerm);
           const hasQuote = seg.quoteKind !== null && seg.reqIndex !== null;
@@ -444,6 +460,85 @@ export function SourceHighlighter({
           Selected span
         </span>
       </footer>
+
+      {contradictions.length > 0 && (
+        <div className="border-t border-[#E7DEC9] bg-[#F9E6E8]/45 px-4 py-3">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7E1D2A]">
+            <GitCompareArrows className="h-3.5 w-3.5" />
+            Internal Contradictions ({contradictions.length})
+          </div>
+          <ul className="space-y-2">
+            {contradictions.map((c, idx) => {
+              const added = isContradictionAdded(c);
+              return (
+                <li
+                  key={`${c.category}-${c.span_a[0]}-${c.span_b[0]}-${idx}`}
+                  className="rounded-lg border border-[#B95B66]/40 bg-[#FFFDF9] p-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-full bg-[#5B1A24] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFFDF9]">
+                      {c.category} conflict
+                    </span>
+                    {added ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2 py-0.5 text-[11px] font-semibold text-[#184B2E]">
+                        <Check className="h-3 w-3" />
+                        Added
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onAddQuestionFromContradiction(c)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#5B1A24] px-2 py-0.5 text-[11px] font-semibold text-[#FFFDF9] transition hover:bg-[#3E1018]"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Add to Questions
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-[#2D2622]">{c.explanation}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onMouseEnter={() => onHoverSpan(c.span_a)}
+                      onMouseLeave={() => onHoverSpan(null)}
+                      onClick={() =>
+                        onSelectContradictionSpan(
+                          c.span_a,
+                          `Conflict (${c.category}): "${c.quote_a}"`
+                        )
+                      }
+                      className="cursor-pointer rounded border border-[#B95B66]/45 bg-[#F9E6E8]/70 px-2 py-0.5 text-[11px] font-medium text-[#7E1D2A] hover:border-[#5B1A24]"
+                    >
+                      &ldquo;{c.quote_a}&rdquo;{" "}
+                      <span className="font-mono-telemetry text-[10px] opacity-75">
+                        [{c.span_a[0]}:{c.span_a[1]}]
+                      </span>
+                    </button>
+                    <span className="text-[11px] text-[#62564E]">vs.</span>
+                    <button
+                      type="button"
+                      onMouseEnter={() => onHoverSpan(c.span_b)}
+                      onMouseLeave={() => onHoverSpan(null)}
+                      onClick={() =>
+                        onSelectContradictionSpan(
+                          c.span_b,
+                          `Conflict (${c.category}): "${c.quote_b}"`
+                        )
+                      }
+                      className="cursor-pointer rounded border border-[#B95B66]/45 bg-[#F9E6E8]/70 px-2 py-0.5 text-[11px] font-medium text-[#7E1D2A] hover:border-[#5B1A24]"
+                    >
+                      &ldquo;{c.quote_b}&rdquo;{" "}
+                      <span className="font-mono-telemetry text-[10px] opacity-75">
+                        [{c.span_b[0]}:{c.span_b[1]}]
+                      </span>
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {vagueTerms.length > 0 && (
         <div className="border-t border-[#E7DEC9] px-4 py-3 bg-[#EFE7DA]/40 rounded-b-xl">

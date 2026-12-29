@@ -125,9 +125,25 @@ export interface ReadinessOutput {
   blocking_unknowns: number;
 }
 
+export interface ContradictionMatch {
+  category: "timeline" | "budget" | "scope" | string;
+  quote_a: string;
+  span_a: [number, number];
+  quote_b: string;
+  span_b: [number, number];
+  explanation: string;
+  suggested_question: string;
+}
+
+export interface ContradictionScanOutput {
+  contradictions: ContradictionMatch[];
+  count: number;
+}
+
 export interface WasmVerificationResult {
   verification: VerificationOutput;
   vagueScan: VagueScanOutput;
+  contradictions: ContradictionScanOutput;
   readiness: ReadinessOutput;
   executionMs: number;
 }

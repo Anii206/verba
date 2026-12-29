@@ -27,6 +27,7 @@ import {
   MAX_INPUT_CHARS,
   type AnalyzeApiResponse,
   type ClientQuestion,
+  type ContradictionMatch,
   type EditableBrief,
   type EditableQuestion,
   type ReadinessOutput,
@@ -327,6 +328,40 @@ export function VerbaWorkspace() {
     }, 2600);
   };
 
+  const isContradictionAdded = (item: ContradictionMatch): boolean => {
+    const key = `conflict:${item.category}:${item.span_a[0]}:${item.span_b[0]}`;
+    if (addedVagueKeys.includes(key)) return true;
+    const needle = item.quote_a.toLowerCase();
+    return questions.some(
+      (q) =>
+        q.question.toLowerCase().includes(needle) &&
+        q.question.toLowerCase().includes(item.quote_b.toLowerCase())
+    );
+  };
+
+  const handleAddQuestionFromContradiction = (item: ContradictionMatch) => {
+    if (isContradictionAdded(item)) return;
+    const key = `conflict:${item.category}:${item.span_a[0]}:${item.span_b[0]}`;
+
+    const newQuestion: EditableQuestion = {
+      id: `q-conflict-${item.category}-${Date.now()}`,
+      tier: "Blocking",
+      question: item.suggested_question,
+      reason: `Internal ${item.category} contradiction flagged by Rust at [${item.span_a[0]}:${item.span_a[1]}] vs [${item.span_b[0]}:${item.span_b[1]}].`,
+      answered: false,
+    };
+
+    setQuestions((prev) => [newQuestion, ...prev]);
+    setHasUserEdits(true);
+    setAddedVagueKeys((prev) => [...prev, key]);
+    setQuestionNotice(`Added ${item.category} conflict question to Questions.`);
+    window.setTimeout(() => {
+      setQuestionNotice((cur) =>
+        cur?.includes(`${item.category} conflict`) ? null : cur
+      );
+    }, 2600);
+  };
+
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#1F1B18]">
       <div className="no-print">
@@ -567,6 +602,12 @@ export function VerbaWorkspace() {
         {/* Results Workspace */}
         {hasResult && wasmResult && editableBrief && apiMeta && (
           <>
+            <span className="sr-only" aria-live="polite">
+              Analysis complete. {wasmResult.verification.summary.verified_quote_count} of{" "}
+              {wasmResult.verification.summary.total_requirements} quotes verified,{" "}
+              {wasmResult.vagueScan.count} vague terms,{" "}
+              {wasmResult.contradictions.count} internal contradictions.
+            </span>
             <GuardrailBar
               mode={apiMeta.mode}
               model={apiMeta.model}
@@ -579,6 +620,7 @@ export function VerbaWorkspace() {
             {questionNotice && (
               <div
                 role="status"
+                aria-live="polite"
                 className="verba-fade-in flex items-center justify-between gap-2 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-3 py-2 text-xs font-medium text-[#184B2E]"
               >
                 <span>{questionNotice}</span>
@@ -650,10 +692,14 @@ export function VerbaWorkspace() {
                   originalText={analyzedText}
                   requirements={wasmResult.verification.requirements}
                   vagueTerms={wasmResult.vagueScan.terms}
+                  contradictions={wasmResult.contradictions.contradictions}
                   activeHighlight={activeHighlight}
                   hoveredSpan={hoveredSpan}
                   onHoverSpan={setHoveredSpan}
                   onSelectQuoteSpan={focusRequirementFromSource}
+                  onSelectContradictionSpan={(span, label) =>
+                    focusSpanInSource({ span, kind: "unclear", label })
+                  }
                   onSelectVagueTerm={(term: VagueTermMatch) =>
                     focusSpanInSource({
                       span: term.span,
@@ -663,6 +709,10 @@ export function VerbaWorkspace() {
                   }
                   onAddQuestionFromVagueTerm={handleAddQuestionFromVagueTerm}
                   isVagueTermAdded={isVagueTermAdded}
+                  onAddQuestionFromContradiction={
+                    handleAddQuestionFromContradiction
+                  }
+                  isContradictionAdded={isContradictionAdded}
                 />
               </div>
 

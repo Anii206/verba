@@ -75,6 +75,23 @@ pub struct VagueScanOutput {
     pub count: usize,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ContradictionMatch {
+    pub category: String,
+    pub quote_a: String,
+    pub span_a: [usize; 2],
+    pub quote_b: String,
+    pub span_b: [usize; 2],
+    pub explanation: String,
+    pub suggested_question: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ContradictionScanOutput {
+    pub contradictions: Vec<ContradictionMatch>,
+    pub count: usize,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 enum VerifiedInput {
@@ -1021,6 +1038,310 @@ pub fn compute_readiness(verified_json: &str, brief_json: &str) -> String {
     }
 }
 
+#[derive(Clone)]
+struct SpanHit {
+    quote: String,
+    span: [usize; 2],
+}
+
+fn spans_overlap(a: [usize; 2], b: [usize; 2]) -> bool {
+    !(a[1] <= b[0] || b[1] <= a[0])
+}
+
+fn find_phrase_hits(original_text: &str, chars: &[CharInfo], phrases: &[&str]) -> Vec<SpanHit> {
+    let mut hits = Vec::new();
+    let mut i = 0usize;
+
+    while i < chars.len() {
+        let start_boundary = i == 0 || !is_word_char(chars[i - 1].ch);
+        if !start_boundary {
+            i += 1;
+            continue;
+        }
+
+        let mut matched_end: Option<usize> = None;
+        for pat in phrases {
+            if let Some(end_idx) = match_literal_at(chars, i, pat) {
+                let end_boundary =
+                    end_idx == chars.len() || !is_word_char(chars[end_idx].ch);
+                if end_boundary {
+                    matched_end = Some(end_idx);
+                    break;
+                }
+            }
+        }
+
+        if let Some(end_idx) = matched_end {
+            let byte_start = chars[i].byte_start;
+            let byte_end = chars[end_idx - 1].byte_end;
+            hits.push(SpanHit {
+                quote: original_text[byte_start..byte_end].to_string(),
+                span: [chars[i].utf16_start, chars[end_idx - 1].utf16_end],
+            });
+            i = end_idx;
+        } else {
+            i += 1;
+        }
+    }
+
+    hits
+}
+
+fn find_under_budget_hits(original_text: &str, chars: &[CharInfo]) -> Vec<SpanHit> {
+    let mut hits = Vec::new();
+    let mut i = 0usize;
+
+    while i < chars.len() {
+        let start_boundary = i == 0 || !is_word_char(chars[i - 1].ch);
+        if !start_boundary {
+            i += 1;
+            continue;
+        }
+
+        if let Some(after_under) = match_literal_at(chars, i, "under") {
+            if after_under < chars.len() && !is_word_char(chars[after_under].ch) {
+                let mut ws = after_under;
+                while ws < chars.len() && (chars[ws].ch == ' ' || chars[ws].ch == '\t') {
+                    ws += 1;
+                }
+                if ws > after_under && ws < chars.len() {
+                    let mut num_start = ws;
+                    if matches!(chars[num_start].ch, '$' | '₹' | '€' | '£') {
+                        num_start += 1;
+                        while num_start < chars.len() && chars[num_start].ch == ' ' {
+                            num_start += 1;
+                        }
+                    }
+                    if num_start < chars.len() && chars[num_start].ch.is_ascii_digit() {
+                        let mut num_end = num_start;
+                        let mut digits = String::new();
+                        while num_end < chars.len()
+                            && (chars[num_end].ch.is_ascii_digit() || chars[num_end].ch == ',')
+                        {
+                            if chars[num_end].ch.is_ascii_digit() {
+                                digits.push(chars[num_end].ch);
+                            }
+                            num_end += 1;
+                        }
+                        let mut multiplier = 1usize;
+                        if num_end < chars.len() && matches!(chars[num_end].ch, 'k' | 'K') {
+                            let after_k = num_end + 1;
+                            if after_k == chars.len() || !is_word_char(chars[after_k].ch) {
+                                multiplier = 1000;
+                                num_end = after_k;
+                            }
+                        }
+                        if let Ok(base) = digits.parse::<usize>() {
+                            let value = base.saturating_mul(multiplier);
+                            if value <= 20_000 {
+                                let byte_start = chars[i].byte_start;
+                                let byte_end = chars[num_end - 1].byte_end;
+                                hits.push(SpanHit {
+                                    quote: original_text[byte_start..byte_end].to_string(),
+                                    span: [chars[i].utf16_start, chars[num_end - 1].utf16_end],
+                                });
+                                i = num_end;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+
+    hits
+}
+
+fn pick_first_conflict(
+    group_a: &[SpanHit],
+    group_b: &[SpanHit],
+    exclude_overlap_with_b: bool,
+) -> Option<(SpanHit, SpanHit)> {
+    for a in group_a {
+        if exclude_overlap_with_b && group_b.iter().any(|b| spans_overlap(a.span, b.span)) {
+            continue;
+        }
+        for b in group_b {
+            if !spans_overlap(a.span, b.span) {
+                return Some((a.clone(), b.clone()));
+            }
+        }
+    }
+    None
+}
+
+pub fn scan_contradictions_internal(original_text: &str) -> ContradictionScanOutput {
+    let chars = collect_char_info(original_text);
+    let mut contradictions = Vec::new();
+
+    // 1. Timeline conflict
+    let timeline_urgent = find_phrase_hits(
+        original_text,
+        &chars,
+        &[
+            "end of week",
+            "immediately",
+            "next friday",
+            "this week",
+            "tomorrow",
+            "urgent",
+            "asap",
+            "rush",
+        ],
+    );
+    let timeline_relaxed = find_phrase_hits(
+        original_text,
+        &chars,
+        &[
+            "flexible on launch date",
+            "no strict deadline",
+            "flexible on launch",
+            "flexible timeline",
+            "not urgent",
+            "eventually",
+            "whenever",
+            "no rush",
+        ],
+    );
+    if let Some((a, b)) = pick_first_conflict(&timeline_urgent, &timeline_relaxed, true) {
+        contradictions.push(ContradictionMatch {
+            category: "timeline".to_string(),
+            quote_a: a.quote.clone(),
+            span_a: a.span,
+            quote_b: b.quote.clone(),
+            span_b: b.span,
+            explanation: format!(
+                "Urgent deadline phrasing (\"{}\") conflicts with open-ended timing (\"{}\").",
+                a.quote, b.quote
+            ),
+            suggested_question: format!(
+                "You mentioned \"{}\" as well as \"{}\" — which launch date should we commit to for v1?",
+                a.quote, b.quote
+            ),
+        });
+    }
+
+    // 2. Budget vs. scope/quality conflict
+    let mut budget_low = find_phrase_hits(
+        original_text,
+        &chars,
+        &[
+            "budget-friendly",
+            "budget friendly",
+            "minimal budget",
+            "tight budget",
+            "low budget",
+            "bootstrap",
+            "cheap",
+            "free",
+        ],
+    );
+    budget_low.extend(find_under_budget_hits(original_text, &chars));
+    budget_low.sort_by_key(|h| h.span[0]);
+
+    let budget_expansive = find_phrase_hits(
+        original_text,
+        &chars,
+        &[
+            "end-to-end platform",
+            "real-time dashboard",
+            "realtime dashboard",
+            "full-stack",
+            "full stack",
+            "enterprise",
+            "everything",
+            "mobile app",
+            "custom ai",
+            "premium",
+        ],
+    );
+    if let Some((a, b)) = pick_first_conflict(&budget_low, &budget_expansive, true) {
+        contradictions.push(ContradictionMatch {
+            category: "budget".to_string(),
+            quote_a: a.quote.clone(),
+            span_a: a.span,
+            quote_b: b.quote.clone(),
+            span_b: b.span,
+            explanation: format!(
+                "Tight budget constraint (\"{}\") may not cover expansive scope (\"{}\").",
+                a.quote, b.quote
+            ),
+            suggested_question: format!(
+                "Given your \"{}\" budget constraint, should \"{}\" be scoped down or phased into v2?",
+                a.quote, b.quote
+            ),
+        });
+    }
+
+    // 3. Scope contradiction
+    let scope_minimal_raw = find_phrase_hits(
+        original_text,
+        &chars,
+        &[
+            "only a landing page",
+            "just a simple",
+            "one-page",
+            "one page",
+            "minimal",
+        ],
+    );
+    // Avoid colliding with "minimal budget" from category 2
+    let scope_minimal: Vec<SpanHit> = scope_minimal_raw
+        .into_iter()
+        .filter(|h| !budget_low.iter().any(|b| spans_overlap(h.span, b.span)))
+        .collect();
+
+    let scope_complex = find_phrase_hits(
+        original_text,
+        &chars,
+        &[
+            "payment gateway",
+            "admin dashboard",
+            "booking system",
+            "user accounts",
+            "multi-vendor",
+            "multi vendor",
+            "e-commerce",
+            "ecommerce",
+            "inventory",
+        ],
+    );
+    if let Some((a, b)) = pick_first_conflict(&scope_minimal, &scope_complex, true) {
+        contradictions.push(ContradictionMatch {
+            category: "scope".to_string(),
+            quote_a: a.quote.clone(),
+            span_a: a.span,
+            quote_b: b.quote.clone(),
+            span_b: b.span,
+            explanation: format!(
+                "Minimal scope framing (\"{}\") conflicts with multi-system requirement (\"{}\").",
+                a.quote, b.quote
+            ),
+            suggested_question: format!(
+                "You asked for \"{}\" alongside \"{}\" — should v1 stay a single landing page or include the full {} workflow?",
+                a.quote,
+                b.quote,
+                b.quote.to_lowercase()
+            ),
+        });
+    }
+
+    let count = contradictions.len();
+    ContradictionScanOutput {
+        contradictions,
+        count,
+    }
+}
+
+#[wasm_bindgen]
+pub fn scan_contradictions(original_text: &str) -> String {
+    let out = scan_contradictions_internal(original_text);
+    serde_json::to_string(&out)
+        .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1420,5 +1741,70 @@ mod tests {
         assert!(after.score > before.score);
         assert_eq!(before.tbc_fields, 4);
         assert_eq!(after.tbc_fields, 0);
+    }
+
+    #[test]
+    fn contradiction_timeline_conflict_sample4() {
+        let source = "[12/29, 7:15 PM] Rohan (Client): Hey! 🚀 Need a “modern”, user-friendly booking portal for our yoga studio — budget is around ₹45k.\n[12/29, 7:16 PM] Rohan (Client): Must have online class booking, Razorpay checkout, and a clean instructor profile page like Mindbody.\n[12/29, 7:17 PM] Rohan (Client): Ideally need it live next Friday, though honestly flexible on launch date if copy takes longer.";
+        let out = scan_contradictions_internal(source);
+
+        assert_eq!(out.count, 1);
+        let item = &out.contradictions[0];
+        assert_eq!(item.category, "timeline");
+        assert_eq!(item.quote_a, "next Friday");
+        assert_eq!(item.quote_b, "flexible on launch date");
+        assert_eq!(slice_utf16(source, item.span_a), "next Friday");
+        assert_eq!(slice_utf16(source, item.span_b), "flexible on launch date");
+        assert!(item.span_a[1] <= item.span_b[0]);
+    }
+
+    #[test]
+    fn contradiction_budget_vs_scope() {
+        let source = "We have a low budget (under ₹10k) and need custom AI recommendations plus a real-time dashboard.";
+        let out = scan_contradictions_internal(source);
+
+        assert_eq!(out.count, 1);
+        let item = &out.contradictions[0];
+        assert_eq!(item.category, "budget");
+        assert_eq!(slice_utf16(source, item.span_a), item.quote_a);
+        assert_eq!(slice_utf16(source, item.span_b), item.quote_b);
+        assert!(item.span_a[1] <= item.span_b[0]);
+    }
+
+    #[test]
+    fn contradiction_scope_minimal_vs_multisystem() {
+        let source = "Just a simple brochure site — also include a booking system and admin dashboard.";
+        let out = scan_contradictions_internal(source);
+
+        assert_eq!(out.count, 1);
+        let item = &out.contradictions[0];
+        assert_eq!(item.category, "scope");
+        assert_eq!(item.quote_a, "Just a simple");
+        assert_eq!(item.quote_b, "booking system");
+        assert_eq!(slice_utf16(source, item.span_a), "Just a simple");
+        assert_eq!(slice_utf16(source, item.span_b), "booking system");
+    }
+
+    #[test]
+    fn contradiction_non_conflicting_returns_empty() {
+        let source = "We need a booking calendar and Stripe checkout in 4 weeks. Not urgent and no rush if QA needs extra days; minimal budget is fine for Phase 1 copy.";
+        let out = scan_contradictions_internal(source);
+        assert_eq!(out.count, 0);
+        assert!(out.contradictions.is_empty());
+    }
+
+    #[test]
+    fn contradiction_multibyte_utf16_spans() {
+        let source = "🚀 “Tight budget” around ₹15k — but we want an enterprise mobile app tomorrow, no rush though!";
+        let out = scan_contradictions_internal(source);
+
+        assert_eq!(out.count, 2);
+        for item in &out.contradictions {
+            assert_eq!(slice_utf16(source, item.span_a), item.quote_a);
+            assert_eq!(slice_utf16(source, item.span_b), item.quote_b);
+            assert!(
+                item.span_a[1] <= item.span_b[0] || item.span_b[1] <= item.span_a[0]
+            );
+        }
     }
 }

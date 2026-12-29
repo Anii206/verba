@@ -343,9 +343,12 @@ export function BriefEditor({
             </div>
           </div>
 
-          <pre className="max-h-72 overflow-auto rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] p-3 font-mono-telemetry text-xs leading-relaxed text-[#1F1B18] whitespace-pre-wrap">
+          <pre className="max-h-72 overflow-auto rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] p-3 font-mono-telemetry text-xs leading-relaxed text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {exportPayloads[activeChannel]}
           </pre>
+          <span className="sr-only" aria-live="polite">
+            {copiedChannel ? `${channelLabel(copiedChannel)} copied to clipboard.` : ""}
+          </span>
         </div>
       )}
 
@@ -497,6 +500,9 @@ export function BriefEditor({
         <div className="flex items-center justify-end gap-2 border-t border-[#E7DEC9] pt-2 text-[11px] text-[#62564E]">
           <Copy className="h-3 w-3" />
           <span>Exports always reflect your latest brief and question edits.</span>
+          <span className="sr-only" aria-live="polite">
+            {copiedChannel ? `${channelLabel(copiedChannel)} copied to clipboard.` : ""}
+          </span>
         </div>
       </div>
     </section>

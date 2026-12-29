@@ -1,5 +1,6 @@
 import type {
   AnalyzeDraftResponse,
+  ContradictionScanOutput,
   EditableBrief,
   ReadinessOutput,
   VagueScanOutput,
@@ -11,6 +12,7 @@ interface VerbaWasmModule {
   default: (input?: RequestInfo | URL | BufferSource) => Promise<unknown>;
   verify_extraction: (originalText: string, draftJson: string) => string;
   scan_vague_terms: (originalText: string) => string;
+  scan_contradictions: (originalText: string) => string;
   compute_readiness: (verifiedJson: string, briefJson: string) => string;
 }
 
@@ -73,6 +75,7 @@ export async function runWasmVerification(
     JSON.stringify({ requirements: draft.requirements })
   );
   const vagueRaw = mod.scan_vague_terms(originalText);
+  const contradictionsRaw = mod.scan_contradictions(originalText);
   const readinessRaw = mod.compute_readiness(
     verifiedRaw,
     JSON.stringify(draft.brief)
@@ -82,11 +85,13 @@ export async function runWasmVerification(
 
   const verification = parseWasmJson<VerificationOutput>(verifiedRaw);
   const vagueScan = parseWasmJson<VagueScanOutput>(vagueRaw);
+  const contradictions = parseWasmJson<ContradictionScanOutput>(contradictionsRaw);
   const readiness = parseWasmJson<ReadinessOutput>(readinessRaw);
 
   return {
     verification,
     vagueScan,
+    contradictions,
     readiness,
     executionMs,
   };

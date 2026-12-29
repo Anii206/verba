@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Cpu,
   Gauge,
+  GitCompareArrows,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
@@ -55,7 +56,7 @@ export function GuardrailBar({
   readiness,
   onOpenAuditDrawer,
 }: GuardrailBarProps) {
-  const { verification, vagueScan, executionMs } = wasmResult;
+  const { verification, vagueScan, contradictions, executionMs } = wasmResult;
   const { summary } = verification;
 
   return (
@@ -82,6 +83,13 @@ export function GuardrailBar({
             <Gauge className="h-3.5 w-3.5" />
             Readiness {readiness.score}%
           </span>
+          {contradictions.count > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#B95B66]/45 bg-[#F9E6E8] px-2.5 py-1 text-xs font-semibold text-[#7E1D2A]">
+              <GitCompareArrows className="h-3.5 w-3.5" />
+              {contradictions.count}{" "}
+              {contradictions.count === 1 ? "conflict" : "conflicts"} flagged
+            </span>
+          )}
           <span
             title={
               mode === "fallback"

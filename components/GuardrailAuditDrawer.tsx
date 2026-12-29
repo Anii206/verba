@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Cpu,
   FlaskConical,
+  GitCompareArrows,
   Loader2,
   ShieldAlert,
   ShieldCheck,
@@ -145,7 +146,7 @@ export function GuardrailAuditDrawer({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
               <div className="rounded-lg border border-[#E7DEC9] bg-[#F6F1E9]/60 px-3 py-2">
                 <div className="text-[11px] text-[#62564E]">Readiness</div>
                 <div className="font-mono-telemetry text-base font-bold text-[#3E1018]">
@@ -156,6 +157,12 @@ export function GuardrailAuditDrawer({
                 <div className="text-[11px] text-[#62564E]">Vague Spans</div>
                 <div className="font-mono-telemetry text-base font-bold text-[#8A4B08]">
                   {wasmResult.vagueScan.count}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#E7DEC9] bg-[#F6F1E9]/60 px-3 py-2">
+                <div className="text-[11px] text-[#62564E]">Conflicts</div>
+                <div className="font-mono-telemetry text-base font-bold text-[#7E1D2A]">
+                  {wasmResult.contradictions.count}
                 </div>
               </div>
               <div className="rounded-lg border border-[#E7DEC9] bg-[#F6F1E9]/60 px-3 py-2">
@@ -172,6 +179,34 @@ export function GuardrailAuditDrawer({
               </div>
             </div>
           </section>
+
+          {wasmResult.contradictions.count > 0 && (
+            <section className="rounded-xl border border-[#B95B66]/45 bg-[#FFFDF9] p-4 shadow-xs">
+              <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7E1D2A]">
+                <GitCompareArrows className="h-3.5 w-3.5" />
+                Internal Contradictions ({wasmResult.contradictions.count})
+              </div>
+              <ul className="space-y-2 text-xs">
+                {wasmResult.contradictions.contradictions.map((c, idx) => (
+                  <li
+                    key={`${c.category}-${idx}`}
+                    className="rounded-lg border border-[#E7DEC9] bg-[#F9E6E8]/45 p-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-[#5B1A24] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFFDF9]">
+                        {c.category}
+                      </span>
+                      <span className="font-mono-telemetry text-[11px] text-[#62564E]">
+                        [{c.span_a[0]}:{c.span_a[1]}] vs [{c.span_b[0]}:
+                        {c.span_b[1]}]
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[#1F1B18]">{c.explanation}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* Requirement Audit Table */}
           <section className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs">
