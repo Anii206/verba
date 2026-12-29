@@ -269,22 +269,22 @@ export function BriefEditor({
       aria-label="Editable Verified Brief"
       className="verba-sheet rounded-xl"
     >
-      <header className="space-y-3 rounded-t-xl border-b border-[rgba(62,16,24,0.11)] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
+      <header className="space-y-3 rounded-t-xl border-b border-[#E2E8F0] bg-[#F1F5F9] px-4 py-3.5 sm:px-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
+          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#101B2D]">
             Verified Project Brief
           </h2>
-          <p className="text-xs text-[#62564E]">
+          <p className="text-xs text-[#64748B]">
             Inline-editable · Unstated fields remain{" "}
-            <span className="font-medium text-[#8A4B08]">To be confirmed</span>
+            <span className="font-medium text-[#B45309]">To be confirmed</span>
           </p>
         </div>
 
         {/* Grouped Action Toolbar: Share Reply | Document & Integrity */}
-        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[rgba(62,16,24,0.09)] pt-2.5 sm:flex-nowrap">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-[#E2E8F0] pt-2.5 sm:flex-nowrap">
           {/* Group 1: Share Reply */}
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#62564E]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#64748B]">
               Share Reply
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -305,14 +305,14 @@ export function BriefEditor({
                     }}
                     className={`verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
                       copied
-                        ? "border-[#1F5E3B]/40 bg-[#E7F2EB] text-[#184B2E]"
-                        : "border-[rgba(62,16,24,0.14)] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                        ? "border-[#99E9D5] bg-[#ECFDF8] text-[#0B6E5B]"
+                        : "border-[#E2E8F0] bg-[#FFFFFF] text-[#101B2D] hover:border-[#94A3B8] hover:bg-[#F5F7FB]"
                     }`}
                   >
                     {copied ? (
                       <Check className="h-3.5 w-3.5" />
                     ) : (
-                      <Icon className="h-3.5 w-3.5 text-[#5B1A24]" />
+                      <Icon className="h-3.5 w-3.5 text-[#2563EB]" />
                     )}
                     {copied ? "Copied" : label}
                   </button>
@@ -325,8 +325,8 @@ export function BriefEditor({
                 onClick={() => setIsPreviewOpen((prev) => !prev)}
                 className={`verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
                   isPreviewOpen
-                    ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
-                    : "border-[rgba(62,16,24,0.14)] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                    ? "border-[#2563EB] bg-[#2563EB] text-[#FFFFFF]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#101B2D] hover:border-[#94A3B8] hover:bg-[#F5F7FB]"
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
@@ -337,21 +337,21 @@ export function BriefEditor({
 
           <div
             aria-hidden="true"
-            className="hidden h-9 w-px shrink-0 self-center bg-[rgba(62,16,24,0.14)] sm:block"
+            className="hidden h-9 w-px shrink-0 self-center bg-[#E2E8F0] sm:block"
           />
 
           {/* Group 2: Document & Integrity */}
           <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#62564E]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#64748B]">
               Document &amp; Integrity
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handlePrint}
-                className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[rgba(62,16,24,0.14)] bg-[#FFFDF9] px-2.5 py-1 text-xs font-medium text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#101B2D] hover:border-[#94A3B8] hover:bg-[#F5F7FB]"
               >
-                <Printer className="h-3.5 w-3.5 text-[#5B1A24]" />
+                <Printer className="h-3.5 w-3.5 text-[#2563EB]" />
                 Print / PDF
               </button>
 
@@ -360,7 +360,7 @@ export function BriefEditor({
                   type="button"
                   disabled={isSavingSnapshot}
                   onClick={onSaveSnapshot}
-                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#5B1A24] bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9] hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#1D4ED8] bg-[#2563EB] px-2.5 py-1 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1D4ED8] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {isSavingSnapshot ? "Sealing..." : "Save .verba.json"}
@@ -372,7 +372,7 @@ export function BriefEditor({
                   type="button"
                   onClick={handleCopySealHash}
                   title={`Click to copy SHA-256: ${sealInfo.computedSha256}`}
-                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2.5 py-1 font-mono-telemetry text-[11px] font-semibold text-[#184B2E] hover:border-[#1F5E3B]"
+                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#99E9D5] bg-[#ECFDF8] px-2.5 py-1 font-mono-telemetry text-[11px] font-semibold text-[#0B6E5B] hover:border-[#22C7A5]"
                 >
                   {copiedSeal ? (
                     <Check className="h-3.5 w-3.5" />
@@ -391,9 +391,9 @@ export function BriefEditor({
       {isPreviewOpen && (
         <div
           ref={previewPanelRef}
-          className="verba-fade-in border-b border-[#DFD3C0] bg-[#F6F1E9] p-4"
+          className="verba-fade-in border-b border-[#E2E8F0] bg-[#F8FAFC] p-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {(["whatsapp", "email", "markdown"] as const).map((channel) => (
                 <button
@@ -402,8 +402,8 @@ export function BriefEditor({
                   onClick={() => setActiveChannel(channel)}
                   className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     activeChannel === channel
-                      ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
-                      : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24]"
+                      ? "border-[#2563EB] bg-[#2563EB] text-[#FFFFFF]"
+                      : "border-[#E2E8F0] bg-[#FFFFFF] text-[#101B2D] hover:border-[#94A3B8]"
                   }`}
                 >
                   {channelLabel(channel)}
@@ -412,12 +412,12 @@ export function BriefEditor({
             </div>
 
             <div className="flex items-center gap-3">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#4B413B]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#475569]">
                 <input
                   type="checkbox"
                   checked={omitAnswered}
                   onChange={(e) => setOmitAnswered(e.target.checked)}
-                  className="accent-[#5B1A24]"
+                  className="accent-[#2563EB]"
                 />
                 Omit answered questions
               </label>
@@ -425,7 +425,7 @@ export function BriefEditor({
               <button
                 type="button"
                 onClick={() => handleCopy(activeChannel)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9] transition hover:bg-[#3E1018]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#2563EB] px-2.5 py-1 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#1D4ED8]"
               >
                 {copiedChannel === activeChannel ? (
                   <Check className="h-3.5 w-3.5" />
@@ -439,14 +439,14 @@ export function BriefEditor({
                 type="button"
                 onClick={() => setIsPreviewOpen(false)}
                 aria-label="Close export preview"
-                className="cursor-pointer rounded p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018]"
+                className="cursor-pointer rounded p-1 text-[#64748B] hover:bg-[#E2E8F0] hover:text-[#101B2D]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          <pre className="verba-scroll max-h-72 overflow-auto rounded-lg border border-[rgba(62,16,24,0.12)] bg-[#FFFDF9] p-3 font-mono-telemetry text-xs leading-relaxed text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          <pre className="verba-scroll max-h-72 overflow-auto rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3 font-mono-telemetry text-xs leading-relaxed text-[#101B2D] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {exportPayloads[activeChannel]}
           </pre>
           <span className="sr-only" aria-live="polite">
@@ -467,23 +467,23 @@ export function BriefEditor({
                 key={field.key}
                 className={`verba-interactive rounded-lg border border-l-[3px] p-3 ${
                   unconfirmed
-                    ? "border-dashed border-[#D8B480] border-l-[#B87314] bg-[#FDF8EE]"
-                    : "border-[rgba(62,16,24,0.11)] border-l-[#1F5E3B]/65 bg-[#FFFDF9] shadow-[0_1px_2px_rgba(31,23,20,0.03)]"
+                    ? "border-dashed border-[#F59E0B] border-l-[#F59E0B] bg-[#FFFBEB]"
+                    : "border-[#E2E8F0] border-l-[#22C7A5] bg-[#FFFFFF]"
                 } ${fullWidth ? "sm:col-span-2" : ""}`}
               >
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor={`brief-${field.key}`}
-                    className="text-xs font-semibold uppercase tracking-wider text-[#5B1A24]"
+                    className="text-xs font-semibold uppercase tracking-wider text-[#475569]"
                   >
                     {field.label}
                   </label>
                   {unconfirmed ? (
-                    <span className="rounded-full border border-dashed border-[#C9832B] bg-[#FDF1DC] px-2 py-0.5 text-[11px] font-semibold text-[#8A4B08]">
+                    <span className="rounded-full border border-dashed border-[#F59E0B] bg-[#FEF3C7]/60 px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
                       To be confirmed
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#1F5E3B]/25 bg-[#E7F2EB]/80 px-2 py-0.5 text-[10px] font-semibold text-[#184B2E]">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#99E9D5] bg-[#ECFDF8] px-2 py-0.5 text-[10px] font-semibold text-[#0B6E5B]">
                       <Check className="h-2.5 w-2.5" />
                       Confirmed
                     </span>
@@ -499,10 +499,10 @@ export function BriefEditor({
                     onChange={(e) =>
                       !readOnly && handleFieldChange(field.key, e.target.value)
                     }
-                    className={`verba-interactive w-full resize-y rounded-md px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border focus:border-solid focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
+                    className={`verba-interactive w-full resize-y rounded-md px-2.5 py-1.5 text-sm text-[#101B2D] focus:border focus:border-solid focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none ${
                       unconfirmed
-                        ? "border-0 border-b border-dashed border-[#C9832B]/80 bg-[#FFFDF9]/90"
-                        : "border border-transparent bg-[#F6F1E9]/35"
+                        ? "border-0 border-b border-dashed border-[#F59E0B] bg-[#FFFFFF]"
+                        : "border border-transparent bg-[#F8FAFC]"
                     }`}
                   />
                 ) : (
@@ -514,10 +514,10 @@ export function BriefEditor({
                     onChange={(e) =>
                       !readOnly && handleFieldChange(field.key, e.target.value)
                     }
-                    className={`verba-interactive w-full rounded-md px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border focus:border-solid focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
+                    className={`verba-interactive w-full rounded-md px-2.5 py-1.5 text-sm text-[#101B2D] focus:border focus:border-solid focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none ${
                       unconfirmed
-                        ? "border-0 border-b border-dashed border-[#C9832B]/80 bg-[#FFFDF9]/90"
-                        : "border border-transparent bg-[#F6F1E9]/35"
+                        ? "border-0 border-b border-dashed border-[#F59E0B] bg-[#FFFFFF]"
+                        : "border border-transparent bg-[#F8FAFC]"
                     }`}
                   />
                 )}
@@ -526,12 +526,12 @@ export function BriefEditor({
           })}
         </div>
 
-        <div className="rounded-lg border border-[#E7DEC9] bg-[#F6F1E9]/45 p-3">
+        <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#5B1A24]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#101B2D]">
               Deliverables Checklist
             </span>
-            <span className="text-xs text-[#62564E]">
+            <span className="text-xs text-[#64748B]">
               {brief.deliverables.filter((d) => d.checked).length}/
               {brief.deliverables.length} confirmed
             </span>
@@ -543,18 +543,18 @@ export function BriefEditor({
               return (
                 <li
                   key={item.id}
-                  className="flex items-center gap-2 rounded-md border border-[#E7DEC9] bg-[#FFFDF9] px-2.5 py-1.5"
+                  className="flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1.5"
                 >
                   <button
                     type="button"
                     aria-label={`Toggle ${item.text}`}
                     onClick={() => handleToggleDeliverable(item.id)}
-                    className="cursor-pointer text-[#5B1A24] hover:text-[#3E1018]"
+                    className="cursor-pointer text-[#2563EB] hover:text-[#1D4ED8]"
                   >
                     {item.checked ? (
-                      <CheckSquare className="h-4 w-4 text-[#1F5E3B]" />
+                      <CheckSquare className="h-4 w-4 text-[#0B6E5B]" />
                     ) : (
-                      <Square className="h-4 w-4 text-[#8D7D70]" />
+                      <Square className="h-4 w-4 text-[#94A3B8]" />
                     )}
                   </button>
 
@@ -566,13 +566,13 @@ export function BriefEditor({
                     }
                     className={`min-w-0 flex-1 bg-transparent text-sm focus:outline-none ${
                       item.checked
-                        ? "line-through text-[#62564E]"
-                        : "text-[#1F1B18]"
+                        ? "line-through text-[#64748B]"
+                        : "text-[#101B2D]"
                     }`}
                   />
 
                   {unconfirmed && (
-                    <span className="shrink-0 rounded-full bg-[#FDF1DC] px-2 py-0.5 text-[10px] font-semibold text-[#8A4B08]">
+                    <span className="shrink-0 rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
                       To be confirmed
                     </span>
                   )}
@@ -581,7 +581,7 @@ export function BriefEditor({
                     type="button"
                     aria-label={`Remove ${item.text}`}
                     onClick={() => handleRemoveDeliverable(item.id)}
-                    className="cursor-pointer p-1 text-[#8D7D70] hover:text-[#7E1D2A]"
+                    className="cursor-pointer p-1 text-[#94A3B8] hover:text-[#BE123C]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -602,12 +602,12 @@ export function BriefEditor({
                 }
               }}
               placeholder="Add deliverable (e.g., Deployed staging preview)..."
-              className="min-w-0 flex-1 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-sm text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-sm text-[#101B2D] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
             />
             <button
               type="button"
               onClick={handleAddDeliverable}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#5B1A24] bg-[#5B1A24] px-3 py-1.5 text-xs font-medium text-[#FFFDF9] transition hover:bg-[#3E1018]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-[#FFFFFF] transition hover:bg-[#1D4ED8]"
             >
               <Plus className="h-3.5 w-3.5" />
               Add
@@ -615,7 +615,7 @@ export function BriefEditor({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#E7DEC9] pt-2 text-[11px] text-[#62564E]">
+        <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] pt-2 text-[11px] text-[#64748B]">
           <Copy className="h-3 w-3" />
           <span>Exports always reflect your latest brief and question edits.</span>
           <span className="sr-only" aria-live="polite">
@@ -727,10 +727,10 @@ export function ClientQuestionsPanel({
       aria-label="Prioritized Client Questions"
       className="verba-sheet rounded-xl"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[#DDD0BC] bg-[#EFE7DA]/80 px-4 py-3.5 sm:px-5">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[#E2E8F0] bg-[#F1F5F9] px-4 py-3.5 sm:px-5">
         <div className="flex items-center gap-2">
-          <HelpCircle className="h-4 w-4 text-[#5B1A24]" />
-          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
+          <HelpCircle className="h-4 w-4 text-[#2563EB]" />
+          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#101B2D]">
             Client Questions ({unansweredCount} open)
           </h2>
         </div>
@@ -751,14 +751,14 @@ export function ClientQuestionsPanel({
                 onClick={() => handleCopyChannel(id)}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                   copied
-                    ? "border-[#1F5E3B]/40 bg-[#E7F2EB] text-[#184B2E]"
-                    : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                    ? "border-[#99E9D5] bg-[#ECFDF8] text-[#0B6E5B]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#101B2D] hover:border-[#94A3B8] hover:bg-[#F5F7FB]"
                 }`}
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5" />
                 ) : (
-                  <Icon className="h-3.5 w-3.5 text-[#5B1A24]" />
+                  <Icon className="h-3.5 w-3.5 text-[#2563EB]" />
                 )}
                 {copied ? "Copied" : label}
               </button>
@@ -768,17 +768,17 @@ export function ClientQuestionsPanel({
       </header>
 
       {questions.length === 0 ? (
-        <p className="p-4 text-sm text-[#62564E]">
+        <p className="p-4 text-sm text-[#475569]">
           No client clarification questions yet. Add one below or click a vague
           phrase in the Original Message.
         </p>
       ) : (
-        <ol className="divide-y divide-[#E7DEC9]">
+        <ol className="divide-y divide-[#E2E8F0]">
           {questions.map((q, idx) => (
             <li
               key={q.id}
               className={`p-3.5 transition ${
-                q.answered ? "bg-[#F6F1E9]/60 opacity-70" : ""
+                q.answered ? "bg-[#F8FAFC] opacity-70" : ""
               }`}
             >
               <div className="flex items-start gap-2.5">
@@ -788,19 +788,19 @@ export function ClientQuestionsPanel({
                     q.answered ? "Mark question unanswered" : "Mark answered"
                   }
                   onClick={() => handleToggleAnswered(q.id)}
-                  className="mt-1 cursor-pointer text-[#5B1A24] hover:text-[#3E1018]"
+                  className="mt-1 cursor-pointer text-[#2563EB] hover:text-[#1D4ED8]"
                 >
                   {q.answered ? (
-                    <CheckSquare className="h-4 w-4 text-[#1F5E3B]" />
+                    <CheckSquare className="h-4 w-4 text-[#0B6E5B]" />
                   ) : (
-                    <Square className="h-4 w-4 text-[#8D7D70]" />
+                    <Square className="h-4 w-4 text-[#94A3B8]" />
                   )}
                 </button>
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-telemetry text-[11px] font-semibold text-[#62564E]">
+                      <span className="font-mono-telemetry text-[11px] font-semibold text-[#64748B]">
                         #{idx + 1}
                       </span>
                       <button
@@ -809,14 +809,14 @@ export function ClientQuestionsPanel({
                         title="Click to toggle Blocking / Clarifying"
                         className={`cursor-pointer rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
                           q.tier === "Blocking"
-                            ? "border-[#B95B66]/50 bg-[#F9E6E8] text-[#7E1D2A] hover:bg-[#F4D3D7]"
-                            : "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08] hover:bg-[#FAE3BE]"
+                            ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] hover:bg-[#FFE4E6]"
+                            : "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7]"
                         }`}
                       >
                         {q.tier}
                       </button>
                       {q.answered && (
-                        <span className="text-[11px] font-medium text-[#184B2E]">
+                        <span className="text-[11px] font-medium text-[#0B6E5B]">
                           Answered (omitted from replies)
                         </span>
                       )}
@@ -828,7 +828,7 @@ export function ClientQuestionsPanel({
                         disabled={idx === 0}
                         onClick={() => handleMove(idx, -1)}
                         aria-label="Move question up"
-                        className="cursor-pointer rounded p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="cursor-pointer rounded p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#101B2D] disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -837,7 +837,7 @@ export function ClientQuestionsPanel({
                         disabled={idx === questions.length - 1}
                         onClick={() => handleMove(idx, 1)}
                         aria-label="Move question down"
-                        className="cursor-pointer rounded p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="cursor-pointer rounded p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#101B2D] disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -845,7 +845,7 @@ export function ClientQuestionsPanel({
                         type="button"
                         onClick={() => handleDelete(q.id)}
                         aria-label="Delete question"
-                        className="cursor-pointer rounded p-1 text-[#8D7D70] hover:bg-[#F9E6E8] hover:text-[#7E1D2A]"
+                        className="cursor-pointer rounded p-1 text-[#94A3B8] hover:bg-[#FFF1F2] hover:text-[#BE123C]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -860,15 +860,15 @@ export function ClientQuestionsPanel({
                       !readOnly && handleEditQuestion(q.id, e.target.value)
                     }
                     aria-label={`Question ${idx + 1}`}
-                    className={`w-full resize-y rounded-md border border-transparent bg-[#F6F1E9]/45 px-2.5 py-1.5 text-sm focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
+                    className={`w-full resize-y rounded-md border border-transparent bg-[#F8FAFC] px-2.5 py-1.5 text-sm focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none ${
                       q.answered
-                        ? "line-through text-[#62564E]"
-                        : "text-[#1F1B18]"
+                        ? "line-through text-[#64748B]"
+                        : "text-[#101B2D]"
                     }`}
                   />
 
                   {q.reason && (
-                    <p className="text-xs text-[#62564E]">
+                    <p className="text-xs text-[#64748B]">
                       Why it matters: {q.reason}
                     </p>
                   )}
@@ -880,7 +880,7 @@ export function ClientQuestionsPanel({
       )}
 
       {/* Add Custom Question */}
-      <div className="border-t border-[#E7DEC9] bg-[#F6F1E9]/50 p-3.5 rounded-b-xl">
+      <div className="rounded-b-xl border-t border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -892,8 +892,8 @@ export function ClientQuestionsPanel({
             title="Toggle priority for new question"
             className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
               newQuestionTier === "Blocking"
-                ? "border-[#B95B66]/50 bg-[#F9E6E8] text-[#7E1D2A]"
-                : "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08]"
+                ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                : "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
             }`}
           >
             {newQuestionTier}
@@ -909,12 +909,12 @@ export function ClientQuestionsPanel({
               }
             }}
             placeholder="Add a custom client question..."
-            className="min-w-[180px] flex-1 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-sm text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:outline-none"
+            className="min-w-[180px] flex-1 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-sm text-[#101B2D] placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:outline-none"
           />
           <button
             type="button"
             onClick={handleAddQuestion}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#5B1A24] px-3 py-1.5 text-xs font-semibold text-[#FFFDF9] transition hover:bg-[#3E1018]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#1D4ED8]"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Question
@@ -937,22 +937,22 @@ export function PrintBriefSheet({
   const openQuestions = questions.filter((q) => !q.answered);
 
   return (
-    <article className="print-only mx-auto max-w-3xl text-[#111111]">
-      <header className="border-b-2 border-[#3E1018] pb-3 mb-5">
+    <article className="print-only mx-auto max-w-3xl text-[#101B2D]">
+      <header className="mb-5 border-b-2 border-[#101B2D] pb-3">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <VerbaMark size={24} />
-            <h1 className="font-editorial text-2xl font-bold text-[#3E1018]">
+            <h1 className="font-editorial text-2xl font-bold text-[#101B2D]">
               Verba — Verified Project Brief
             </h1>
           </div>
-          <span className="font-mono-telemetry text-xs text-[#444444]">
+          <span className="font-mono-telemetry text-xs text-[#475569]">
             {revisionLabel ? `${revisionLabel} · ` : ""}Readiness{" "}
             {readiness.score}% · {verificationSummary.verified_quote_count}/
             {verificationSummary.total_requirements} quotes verified
           </span>
         </div>
-        <p className="mt-1 text-xs text-[#444444]">
+        <p className="mt-1 text-xs text-[#475569]">
           Rust/WASM quote verification · {verificationSummary.downgraded_count}{" "}
           AI-assumed items downgraded · {readiness.blocking_unknowns} blocking
           unknowns
@@ -960,16 +960,16 @@ export function PrintBriefSheet({
       </header>
 
       <section className="print-avoid-break mb-5">
-        <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+        <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#101B2D]">
           Original Client Request
         </h2>
-        <blockquote className="border-l-2 border-[#5B1A24] pl-3 text-xs leading-relaxed text-[#222222] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+        <blockquote className="border-l-2 border-[#2563EB] pl-3 text-xs leading-relaxed text-[#101B2D] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
           {originalText}
         </blockquote>
       </section>
 
       <section className="print-avoid-break mb-5">
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#101B2D]">
           Structured Brief
         </h2>
         <table className="w-full border-collapse text-xs">
@@ -978,13 +978,13 @@ export function PrintBriefSheet({
               const val = brief[field.key];
               const unconfirmed = isUnconfirmed(val);
               return (
-                <tr key={field.key} className="border-b border-[#CCCCCC]">
-                  <th className="w-44 py-2 pr-3 text-left font-semibold align-top text-[#222222]">
+                <tr key={field.key} className="border-b border-[#CBD5E1]">
+                  <th className="w-44 py-2 pr-3 text-left font-semibold align-top text-[#101B2D]">
                     {field.label}
                   </th>
                   <td className="py-2 align-top break-words [overflow-wrap:anywhere]">
                     {unconfirmed ? (
-                      <span className="inline-block rounded border border-[#8A4B08] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#8A4B08]">
+                      <span className="inline-block rounded border border-[#F59E0B] bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#B45309]">
                         To be confirmed
                       </span>
                     ) : (
@@ -999,7 +999,7 @@ export function PrintBriefSheet({
       </section>
 
       <section className="print-avoid-break mb-5">
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#101B2D]">
           Deliverables Checklist
         </h2>
         <ul className="space-y-1 text-xs">
@@ -1012,11 +1012,11 @@ export function PrintBriefSheet({
       </section>
 
       <section className="print-avoid-break">
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#101B2D]">
           Open Client Clarification Questions ({openQuestions.length})
         </h2>
         {openQuestions.length === 0 ? (
-          <p className="text-xs text-[#444444]">No open questions remaining.</p>
+          <p className="text-xs text-[#475569]">No open questions remaining.</p>
         ) : (
           <ol className="list-decimal space-y-1.5 pl-4 text-xs">
             {openQuestions.map((q) => (
@@ -1029,8 +1029,8 @@ export function PrintBriefSheet({
       </section>
 
       {sealInfo && (
-        <footer className="print-avoid-break mt-6 border-t border-[#CCCCCC] pt-3 text-[10px] text-[#444444]">
-          <div className="font-semibold text-[#3E1018]">
+        <footer className="print-avoid-break mt-6 border-t border-[#CBD5E1] pt-3 text-[10px] text-[#475569]">
+          <div className="font-semibold text-[#101B2D]">
             Integrity Seal: {sealInfo.sealCode} · Status:{" "}
             {sealInfo.status === "tampered"
               ? "TAMPERED — SEAL MISMATCH"

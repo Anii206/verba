@@ -58,7 +58,7 @@ export default function RootLayout({
       lang="en"
       className={`${newsreader.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen border-t-[3px] border-[#4A121C] bg-[#F5EFE6] text-[#1F1714] antialiased selection:bg-[#5B1A24]/15 selection:text-[#3E1018]">
+      <body className="min-h-screen border-t-[2px] border-[#101B2D] bg-[#F5F7FB] text-[#101B2D] antialiased selection:bg-[#2563EB]/15 selection:text-[#101B2D]">
         {children}
       </body>
     </html>

@@ -305,27 +305,27 @@ export function SourceHighlighter({
       aria-label="Pinned Original Client Message"
       className="verba-sheet relative flex flex-col rounded-xl"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[rgba(62,16,24,0.11)] bg-[#EFE7DA]/80 px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl border-b border-[#E2E8F0] bg-[#F1F5F9] px-4 py-3">
         <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-[#5B1A24]" />
-          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#3E1018]">
+          <FileText className="h-4 w-4 text-[#2563EB]" />
+          <h2 className="font-editorial text-lg font-semibold tracking-[-0.015em] text-[#101B2D]">
             Original Message
           </h2>
         </div>
         {activeHighlight ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5B1A24]/30 bg-[#F7EAEC] px-2.5 py-0.5 font-mono-telemetry text-xs font-medium text-[#5B1A24]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2563EB]/30 bg-[#EFF6FF] px-2.5 py-0.5 font-mono-telemetry text-xs font-medium text-[#1D4ED8]">
             <Quote className="h-3 w-3" />
             Focused [{activeHighlight.span[0]}:{activeHighlight.span[1]}]
           </span>
         ) : (
-          <span className="text-xs text-[#62564E]">
+          <span className="text-xs text-[#64748B]">
             Click any highlight or vague phrase
           </span>
         )}
       </header>
 
-      <div className="verba-scroll max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-[1.85] text-[#1F1714] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[calc(100vh-14.5rem)]">
-        <div className="border-l-[3px] border-[#5B1A24]/30 pl-4">
+      <div className="verba-scroll max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-[1.85] text-[#101B2D] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[calc(100vh-14.5rem)]">
+        <div className="border-l-[3px] border-[#22C7A5]/60 pl-4">
         {segments.map((seg, idx) => {
           const sectionStart =
             sections && sections.length >= 2
@@ -350,27 +350,27 @@ export function SourceHighlighter({
             let className = "rounded-[2px] transition-colors ";
             if (seg.isSelected) {
               className +=
-                "highlight-active bg-[#5B1A24] py-[1px] text-[#FFFDF9] font-medium ";
+                "highlight-active bg-[#2563EB] py-[1px] text-[#FFFFFF] font-medium ";
               if (hasVague) {
                 className +=
-                  "underline decoration-[#F5C78E] decoration-wavy underline-offset-[5px] cursor-pointer ";
+                  "underline decoration-[#FCD34D] decoration-wavy underline-offset-[5px] cursor-pointer ";
               }
             } else if (hasVague && hasQuote) {
               className +=
-                "bg-[#FCEBD0]/85 text-[#6B3706] underline decoration-[#A34224] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#F9DFB8] ";
+                "bg-[#FFFBEB] text-[#B45309] underline decoration-[#F59E0B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FEF3C7] ";
             } else if (hasVague) {
               className +=
-                "bg-[#FDF1DC]/85 text-[#7A4106] underline decoration-[#A34224] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FAE3BE] ";
+                "bg-[#FFFBEB] text-[#B45309] underline decoration-[#F59E0B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FEF3C7] ";
             } else if (seg.quoteKind === "confirmed") {
               className +=
-                "bg-[#DFF2E6]/90 text-[#154229] underline decoration-[#1F5E3B]/55 decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#CDE9D7] ";
+                "bg-[#E9FBF5] text-[#0B6E5B] underline decoration-[#22C7A5] decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#D1F7EA] ";
             } else if (seg.quoteKind === "unclear") {
               className +=
-                "bg-[#F4EAE0]/90 text-[#6D3B09] underline decoration-[#B87314]/55 decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#ECDCC9] ";
+                "bg-[#FFFBEB] text-[#B45309] underline decoration-[#F59E0B] decoration-1 underline-offset-[4px] cursor-pointer hover:bg-[#FEF3C7] ";
             }
 
             if (!seg.isSelected && seg.isHovered) {
-              className += "ring-1 ring-[#5B1A24]/45 ";
+              className += "ring-1 ring-[#2563EB]/50 ";
             }
 
             const tooltip = hasVague
@@ -435,7 +435,7 @@ export function SourceHighlighter({
           return (
             <Fragment key={`${seg.start}-${seg.end}-${idx}`}>
               {sectionStart && (
-                <div className="my-3 first:mt-0 flex items-center gap-2 border-b border-[#DDD0BC] pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B1A24] select-none">
+                <div className="my-3 first:mt-0 flex items-center gap-2 border-b border-[#E2E8F0] pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2563EB] select-none">
                   <span>{sectionStart.label}</span>
                 </div>
               )}
@@ -453,12 +453,12 @@ export function SourceHighlighter({
           role="dialog"
           aria-label={`Clarification prompt for ${popover.term.term}`}
           style={{ top: `${popover.top}px`, left: `${popover.left}px` }}
-          className="verba-fade-in absolute z-30 w-[min(316px,calc(100%-24px))] rounded-xl border border-[#5B1A24]/30 bg-[#FFFDF9] p-3.5 shadow-[0_14px_32px_-8px_rgba(31,23,20,0.22),0_2px_6px_-1px_rgba(62,16,24,0.08)]"
+          className="verba-fade-in absolute z-30 w-[min(316px,calc(100%-24px))] rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-3.5 shadow-[0_12px_32px_-8px_rgba(16,27,45,0.2),0_2px_6px_-1px_rgba(16,27,45,0.06)]"
         >
           <span
             aria-hidden="true"
             style={{ left: `${popover.caretLeft}px` }}
-            className={`absolute h-2.5 w-2.5 rotate-45 border-[#5B1A24]/30 bg-[#FFFDF9] ${
+            className={`absolute h-2.5 w-2.5 rotate-45 border-[#CBD5E1] bg-[#FFFFFF] ${
               popover.placement === "below"
                 ? "-top-[6px] border-t border-l"
                 : "-bottom-[6px] border-r border-b"
@@ -466,13 +466,13 @@ export function SourceHighlighter({
           />
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full border border-[#D8B480] bg-[#FDF1DC] px-2 py-0.5 text-[11px] font-semibold text-[#7A4106]">
+              <span className="rounded-full border border-[#FCD34D] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-[#B45309]">
                 &ldquo;{popover.term.term}&rdquo;
               </span>
-              <span className="rounded-full bg-[#EFE7DA] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#5B1A24]">
+              <span className="rounded-full border border-[#E2E8F0] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#101B2D]">
                 {popover.term.category}
               </span>
-              <span className="font-mono-telemetry text-[10px] text-[#62564E]">
+              <span className="font-mono-telemetry text-[10px] text-[#64748B]">
                 [{popover.term.span[0]}:{popover.term.span[1]}]
               </span>
             </div>
@@ -481,19 +481,19 @@ export function SourceHighlighter({
               type="button"
               onClick={() => setPopover(null)}
               aria-label="Close vague term popover"
-              className="verba-interactive cursor-pointer rounded-md p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018]"
+              className="verba-interactive cursor-pointer rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#101B2D]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <p className="mt-2.5 text-xs leading-relaxed text-[#2D2622]">
+          <p className="mt-2.5 text-xs leading-relaxed text-[#475569]">
             {popover.term.prompt}
           </p>
 
-          <div className="mt-3.5 flex items-center justify-end gap-2 border-t border-[rgba(62,16,24,0.08)] pt-2.5">
+          <div className="mt-3.5 flex items-center justify-end gap-2 border-t border-[#E2E8F0] pt-2.5">
             {isVagueTermAdded(popover.term) ? (
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2.5 py-1 text-xs font-semibold text-[#184B2E]">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#99E9D5] bg-[#ECFDF8] px-2.5 py-1 text-xs font-semibold text-[#0B6E5B]">
                 <Check className="h-3.5 w-3.5" />
                 Added
               </span>
@@ -501,7 +501,7 @@ export function SourceHighlighter({
               <button
                 type="button"
                 onClick={() => onAddQuestionFromVagueTerm(popover.term)}
-                className="verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#5B1A24] px-3 py-1.5 text-xs font-semibold text-[#FFFDF9] hover:bg-[#3E1018]"
+                className="verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1D4ED8] active:scale-[0.985]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add to Questions
@@ -511,24 +511,24 @@ export function SourceHighlighter({
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-3 border-t border-[rgba(62,16,24,0.11)] bg-[#F5EFE6]/85 px-4 py-2.5 text-xs text-[#62564E]">
+      <footer className="flex flex-wrap items-center gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#475569]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs border border-[#1F5E3B]/50 bg-[#DFF2E6]" />
+          <span className="h-2.5 w-2.5 rounded-xs border border-[#22C7A5] bg-[#E9FBF5]" />
           Verified quote
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs border border-[#A34224] bg-[#FDF1DC]" />
+          <span className="h-2.5 w-2.5 rounded-xs border border-[#F59E0B] bg-[#FFFBEB]" />
           Vague phrase (click to clarify)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[#5B1A24]" />
+          <span className="h-2.5 w-2.5 rounded-xs bg-[#2563EB]" />
           Selected span
         </span>
       </footer>
 
       {contradictions.length > 0 && (
-        <div className="border-t border-[rgba(62,16,24,0.11)] bg-[#F9E6E8]/45 px-4 py-3">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7E1D2A]">
+        <div className="border-t border-[#E2E8F0] bg-[#FFF1F2]/65 px-4 py-3">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#BE123C]">
             <GitCompareArrows className="h-3.5 w-3.5" />
             Internal Contradictions ({contradictions.length})
           </div>
@@ -538,14 +538,14 @@ export function SourceHighlighter({
               return (
                 <li
                   key={`${c.category}-${c.span_a[0]}-${c.span_b[0]}-${idx}`}
-                  className="rounded-lg border border-[#B95B66]/40 bg-[#FFFDF9] p-3 text-xs shadow-2xs"
+                  className="rounded-lg border border-[#FECDD3] bg-[#FFFFFF] p-3 text-xs shadow-2xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#5B1A24] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFFDF9]">
+                    <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFFFFF]">
                       {c.category} conflict
                     </span>
                     {added ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#1F5E3B]/35 bg-[#E7F2EB] px-2 py-0.5 text-[11px] font-semibold text-[#184B2E]">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#99E9D5] bg-[#ECFDF8] px-2 py-0.5 text-[11px] font-semibold text-[#0B6E5B]">
                         <Check className="h-3 w-3" />
                         Added
                       </span>
@@ -553,14 +553,14 @@ export function SourceHighlighter({
                       <button
                         type="button"
                         onClick={() => onAddQuestionFromContradiction(c)}
-                        className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#5B1A24] px-2 py-0.5 text-[11px] font-semibold text-[#FFFDF9] hover:bg-[#3E1018]"
+                        className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#2563EB] px-2 py-0.5 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1D4ED8]"
                       >
                         <Plus className="h-3 w-3" />
                         Add to Questions
                       </button>
                     )}
                   </div>
-                  <p className="mt-1.5 text-[#2D2622]">{c.explanation}</p>
+                  <p className="mt-1.5 text-[#475569]">{c.explanation}</p>
                   <div className="mt-2.5 grid grid-cols-1 items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr]">
                     <button
                       type="button"
@@ -572,10 +572,10 @@ export function SourceHighlighter({
                           `Conflict (${c.category}): "${c.quote_a}"`
                         )
                       }
-                      className="verba-interactive flex cursor-pointer flex-col items-start justify-between gap-1 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8]/60 px-2.5 py-2 text-left text-[11px] text-[#7E1D2A] hover:border-[#5B1A24] hover:bg-[#F9E6E8]"
+                      className="verba-interactive flex cursor-pointer flex-col items-start justify-between gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2]/65 px-2.5 py-2 text-left text-[11px] text-[#BE123C] hover:border-[#E11D48] hover:bg-[#FFF1F2]"
                     >
                       <div className="flex w-full items-center justify-between gap-1.5">
-                        <span className="font-mono-telemetry text-[9px] font-bold uppercase tracking-wider text-[#5B1A24]">
+                        <span className="font-mono-telemetry text-[9px] font-bold uppercase tracking-wider text-[#BE123C]">
                           Statement A
                         </span>
                         <span className="font-mono-telemetry text-[10px] opacity-75">
@@ -590,7 +590,7 @@ export function SourceHighlighter({
                     <div className="flex items-center justify-center">
                       <span
                         aria-label="conflicts with"
-                        className="inline-flex items-center justify-center rounded-full border border-[rgba(62,16,24,0.14)] bg-[#EFE7DA] p-1.5 text-[#5B1A24]"
+                        className="inline-flex items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1.5 text-[#101B2D]"
                       >
                         <ArrowLeftRight className="h-3.5 w-3.5" />
                       </span>
@@ -606,10 +606,10 @@ export function SourceHighlighter({
                           `Conflict (${c.category}): "${c.quote_b}"`
                         )
                       }
-                      className="verba-interactive flex cursor-pointer flex-col items-start justify-between gap-1 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8]/60 px-2.5 py-2 text-left text-[11px] text-[#7E1D2A] hover:border-[#5B1A24] hover:bg-[#F9E6E8]"
+                      className="verba-interactive flex cursor-pointer flex-col items-start justify-between gap-1 rounded-lg border border-[#FECDD3] bg-[#FFF1F2]/65 px-2.5 py-2 text-left text-[11px] text-[#BE123C] hover:border-[#E11D48] hover:bg-[#FFF1F2]"
                     >
                       <div className="flex w-full items-center justify-between gap-1.5">
-                        <span className="font-mono-telemetry text-[9px] font-bold uppercase tracking-wider text-[#5B1A24]">
+                        <span className="font-mono-telemetry text-[9px] font-bold uppercase tracking-wider text-[#BE123C]">
                           Statement B
                         </span>
                         <span className="font-mono-telemetry text-[10px] opacity-75">
@@ -629,9 +629,9 @@ export function SourceHighlighter({
       )}
 
       {vagueTerms.length > 0 && (
-        <div className="border-t border-[#E7DEC9] px-4 py-3 bg-[#EFE7DA]/40 rounded-b-xl">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#5B1A24]">
-            <AlertTriangle className="h-3.5 w-3.5" />
+        <div className="rounded-b-xl border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#101B2D]">
+            <AlertTriangle className="h-3.5 w-3.5 text-[#F59E0B]" />
             Rust Vague-Term Scanner ({vagueTerms.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -653,12 +653,12 @@ export function SourceHighlighter({
                   title={item.prompt}
                   className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                     isSelected
-                      ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
-                      : "border-[#D8B480] bg-[#FDF1DC] text-[#7A4106] hover:border-[#5B1A24] hover:bg-[#F7EAEC] hover:text-[#3E1018]"
+                      ? "border-[#2563EB] bg-[#2563EB] text-[#FFFFFF]"
+                      : "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   }`}
                 >
                   &ldquo;{item.term}&rdquo;
-                  <span className="ml-1 opacity-70 font-mono-telemetry text-[10px]">
+                  <span className="ml-1 opacity-75 font-mono-telemetry text-[10px]">
                     [{item.span[0]}:{item.span[1]}]
                   </span>
                 </button>

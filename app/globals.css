@@ -1,34 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f5efe6;
-  --surface: #fffdf9;
-  --well: #efe7da;
-  --border: #ddd0bc;
-  --border-hairline: #ddd0bc;
-  --ink: #1f1714;
-  --ink-muted: #62564e;
-  --maroon: #5b1a24;
-  --maroon-deep: #3e1018;
-  --oxblood: #2b0c12;
-  --maroon-soft: #f7eaec;
-
-  --verba-paper: var(--canvas);
-  --verba-paper-alt: var(--well);
-  --verba-sheet: var(--surface);
-  --verba-border: var(--border);
-  --verba-ink: var(--ink);
-  --verba-ink-muted: var(--ink-muted);
-  --verba-maroon: var(--maroon);
-  --verba-maroon-deep: var(--maroon-deep);
-  --verba-maroon-soft: var(--maroon-soft);
+  --canvas: #f5f7fb;
+  --surface: #ffffff;
+  --well: #f1f5f9;
+  --well-alt: #eef2f8;
+  --border: #e2e8f0;
+  --ink: #101b2d;
+  --ink-muted: #475569;
+  --ink-subtle: #64748b;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --mint: #22c7a5;
+  --mint-ink: #0b6e5b;
+  --mint-soft: #ecfdf8;
 
   --verba-font-serif: var(--font-serif), "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --verba-font-sans: var(--font-sans), "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --verba-font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   scrollbar-width: thin;
-  scrollbar-color: #d6c9b8 transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 html,
@@ -39,28 +31,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-body {
-  position: relative;
-  background-image: radial-gradient(
-    ellipse 85% 360px at 50% -110px,
-    rgba(74, 18, 28, 0.05),
-    transparent 74%
-  );
-  background-repeat: no-repeat;
-}
-
-/* Tactile 2.5% SVG paper grain overlay across canvas */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 40;
-  opacity: 0.025;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-}
-
-/* Custom warm-parchment scrollbars (Windows Chrome/Edge & Firefox) */
+/* Custom refined slate scrollbars (Windows Chrome/Edge & Firefox) */
 :root::-webkit-scrollbar,
 .verba-scroll::-webkit-scrollbar {
   width: 7px;
@@ -74,7 +45,7 @@ body::before {
 
 :root::-webkit-scrollbar-thumb,
 .verba-scroll::-webkit-scrollbar-thumb {
-  background-color: #d6c9b8;
+  background-color: #cbd5e1;
   border-radius: 9999px;
   border: 1.5px solid transparent;
   background-clip: content-box;
@@ -82,12 +53,12 @@ body::before {
 
 :root::-webkit-scrollbar-thumb:hover,
 .verba-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #b9a690;
+  background-color: #94a3b8;
 }
 
 .verba-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #d6c9b8 transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .font-editorial {
@@ -101,26 +72,21 @@ body::before {
 
 .verba-sheet {
   background-color: var(--surface);
-  border: 1px solid var(--border-hairline);
+  border: 1px solid var(--border);
   box-shadow:
-    0 1px 2px rgba(43, 12, 18, 0.05),
-    0 12px 32px -12px rgba(43, 12, 18, 0.09);
+    0 1px 2px rgba(16, 27, 45, 0.04),
+    0 8px 24px -12px rgba(16, 27, 45, 0.08);
 }
 
 .verba-cta-primary {
-  background: linear-gradient(180deg, #5b1a24 0%, #3e1018 100%);
-  color: #fffdf9;
-  border: 1px solid #3e1018;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 253, 249, 0.22),
-    0 2px 6px rgba(43, 12, 18, 0.22);
+  background-color: var(--accent);
+  color: #ffffff;
+  border: 1px solid var(--accent-hover);
 }
 
 .verba-cta-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #661e29 0%, #360d14 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 253, 249, 0.26),
-    0 6px 14px -4px rgba(43, 12, 18, 0.34);
+  background-color: var(--accent-hover);
+  border-color: #1e40af;
 }
 
 .verba-interactive {
@@ -129,9 +95,9 @@ body::before {
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Refined focus-visible ring across all interactive elements */
+/* Crisp focus-visible ring across all interactive elements */
 :is(a, button, input, textarea, select, [tabindex], [role="button"], [role="tab"]):focus-visible {
-  outline: 2px solid var(--maroon);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -145,10 +111,10 @@ body::before {
 @keyframes verba-pulse-highlight {
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgba(91, 26, 36, 0.48);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45);
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(91, 26, 36, 0.18);
+    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.16);
   }
 }
 
@@ -194,7 +160,7 @@ body::before {
 }
 
 .verba-skeleton-line {
-  background-color: #e6dac6;
+  background-color: #e2e8f0;
   animation: verba-skeleton-pulse 1.5s ease-in-out infinite;
 }
 
@@ -223,19 +189,14 @@ body::before {
   html,
   body {
     background: #ffffff !important;
-    background-image: none !important;
-    color: #111111 !important;
+    color: #101b2d !important;
     border-top: none !important;
     font-size: 11pt;
   }
 
-  body::before {
-    display: none !important;
-  }
-
   .verba-sheet {
     background: #ffffff !important;
-    border-color: #cccccc !important;
+    border-color: #cbd5e1 !important;
     box-shadow: none !important;
   }
 
