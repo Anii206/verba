@@ -3,11 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
-  Check,
   CheckCircle2,
-  FileCode2,
-  FileText,
-  HelpCircle,
   Link2,
   Loader2,
   PencilLine,
@@ -15,23 +11,24 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { BriefEditor } from "@/components/BriefEditor";
+import {
+  BriefEditor,
+  ClientQuestionsPanel,
+  PrintBriefSheet,
+} from "@/components/BriefEditor";
 import { GuardrailAuditDrawer } from "@/components/GuardrailAuditDrawer";
 import { GuardrailBar } from "@/components/GuardrailBar";
 import {
   SourceHighlighter,
   type HighlightTarget,
 } from "@/components/SourceHighlighter";
-import {
-  formatQuestionsMarkdown,
-  formatQuestionsPlainText,
-} from "@/lib/exporters";
 import { SAMPLE_REQUESTS } from "@/lib/samples";
 import {
   MAX_INPUT_CHARS,
   type AnalyzeApiResponse,
   type ClientQuestion,
   type EditableBrief,
+  type EditableQuestion,
   type ReadinessOutput,
   type VagueTermMatch,
   type VerifiedRequirement,
@@ -63,6 +60,19 @@ function toEditableBrief(draft: AnalyzeApiResponse["draft"]): EditableBrief {
   };
 }
 
+function toEditableQuestions(
+  raw: ClientQuestion[]
+): EditableQuestion[] {
+  const stamp = Date.now();
+  return raw.map((q, idx) => ({
+    id: `q-${idx}-${stamp}`,
+    tier: q.priority === "High" ? "Blocking" : "Clarifying",
+    question: q.question,
+    reason: q.reason,
+    answered: false,
+  }));
+}
+
 function statusPillClasses(status: VerifiedRequirement["status"]): string {
   switch (status) {
     case "Confirmed":
@@ -71,17 +81,6 @@ function statusPillClasses(status: VerifiedRequirement["status"]): string {
       return "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08]";
     case "Missing":
       return "border-[#B95B66]/40 bg-[#F9E6E8] text-[#7E1D2A]";
-  }
-}
-
-function priorityPillClasses(priority: ClientQuestion["priority"]): string {
-  switch (priority) {
-    case "High":
-      return "border-[#B95B66]/50 bg-[#F9E6E8] text-[#7E1D2A]";
-    case "Medium":
-      return "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08]";
-    case "Low":
-      return "border-[#DFD3C0] bg-[#EFE7DA] text-[#5B4F46]";
   }
 }
 
@@ -104,7 +103,9 @@ export function VerbaWorkspace() {
   const [editableBrief, setEditableBrief] = useState<EditableBrief | null>(
     null
   );
-  const [questions, setQuestions] = useState<ClientQuestion[]>([]);
+  const [questions, setQuestions] = useState<EditableQuestion[]>([]);
+  const [hasUserEdits, setHasUserEdits] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [activeHighlight, setActiveHighlight] =
     useState<HighlightTarget | null>(null);
   const [hoveredSpan, setHoveredSpan] = useState<[number, number] | null>(null);
@@ -114,9 +115,6 @@ export function VerbaWorkspace() {
   const [questionNotice, setQuestionNotice] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("brief");
   const [isComposerExpanded, setIsComposerExpanded] = useState(true);
-  const [copiedQuestions, setCopiedQuestions] = useState<
-    "plain" | "markdown" | null
-  >(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
@@ -124,6 +122,7 @@ export function VerbaWorkspace() {
   const hasResult = Boolean(
     wasmResult && editableBrief && apiMeta && analyzedText
   );
+  const unansweredQuestionCount = questions.filter((q) => !q.answered).length;
 
   useEffect(() => {
     if (!wasmResult || !editableBrief) return;
@@ -196,7 +195,9 @@ export function VerbaWorkspace() {
       setWasmResult(verified);
       setLiveReadiness(verified.readiness);
       setEditableBrief(toEditableBrief(payload.draft));
-      setQuestions(payload.draft.client_questions);
+      setQuestions(toEditableQuestions(payload.draft.client_questions));
+      setHasUserEdits(false);
+      setConfirmDiscard(false);
       setReqFilter("All");
       setAddedVagueKeys([]);
       setQuestionNotice(null);
@@ -240,8 +241,18 @@ export function VerbaWorkspace() {
     setAddedVagueKeys([]);
     setQuestionNotice(null);
     setIsAuditDrawerOpen(false);
+    setHasUserEdits(false);
+    setConfirmDiscard(false);
     setErrorMsg(null);
     setIsComposerExpanded(true);
+  };
+
+  const handleRequestNewMessage = () => {
+    if (hasUserEdits) {
+      setConfirmDiscard(true);
+    } else {
+      handleClear();
+    }
   };
 
   const focusSpanInSource = (target: HighlightTarget) => {
@@ -292,18 +303,21 @@ export function VerbaWorkspace() {
   const handleAddQuestionFromVagueTerm = (term: VagueTermMatch) => {
     if (isVagueTermAdded(term)) return;
 
-    const priority: ClientQuestion["priority"] =
+    const tier =
       term.category === "timeline" || term.category === "budget"
-        ? "High"
-        : "Medium";
+        ? "Blocking"
+        : "Clarifying";
 
-    const newQuestion: ClientQuestion = {
-      priority,
+    const newQuestion: EditableQuestion = {
+      id: `q-vague-${term.span[0]}-${term.span[1]}-${Date.now()}`,
+      tier,
       question: `Regarding "${term.term}": ${term.prompt}`,
       reason: `Flagged by Rust vague-term scanner (${term.category}) at [${term.span[0]}:${term.span[1]}].`,
+      answered: false,
     };
 
     setQuestions((prev) => [newQuestion, ...prev]);
+    setHasUserEdits(true);
     setAddedVagueKeys((prev) => [...prev, vagueKey(term)]);
     setQuestionNotice(`Added clarification for "${term.term}" to Questions.`);
     window.setTimeout(() => {
@@ -313,52 +327,65 @@ export function VerbaWorkspace() {
     }, 2600);
   };
 
-  const handleCopyQuestions = async (format: "plain" | "markdown") => {
-    const text =
-      format === "plain"
-        ? formatQuestionsPlainText(questions)
-        : formatQuestionsMarkdown(questions);
-    await navigator.clipboard.writeText(text);
-    setCopiedQuestions(format);
-    window.setTimeout(() => {
-      setCopiedQuestions((prev) => (prev === format ? null : prev));
-    }, 1800);
-  };
-
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#1F1B18]">
-      {/* Editorial Masthead */}
-      <header className="border-b border-[#DFD3C0] bg-[#EFE7DA]/80">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-          <div>
-            <div className="flex items-baseline gap-3">
-              <h1 className="font-editorial text-3xl font-bold tracking-tight text-[#3E1018]">
-                Verba
-              </h1>
-              <span className="rounded-full border border-[#5B1A24]/25 bg-[#F7EAEC] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24]">
-                Rust/WASM Verified
-              </span>
+      <div className="no-print">
+        {/* Editorial Masthead */}
+        <header className="border-b border-[#DFD3C0] bg-[#EFE7DA]/80">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+            <div>
+              <div className="flex items-baseline gap-3">
+                <h1 className="font-editorial text-3xl font-bold tracking-tight text-[#3E1018]">
+                  Verba
+                </h1>
+                <span className="rounded-full border border-[#5B1A24]/25 bg-[#F7EAEC] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24]">
+                  Rust/WASM Verified
+                </span>
+              </div>
+              <p className="mt-0.5 text-sm text-[#62564E]">
+                Turn ambiguous client messages into quote-verified project briefs
+                without AI scope hallucinations.
+              </p>
             </div>
-            <p className="mt-0.5 text-sm text-[#62564E]">
-              Turn ambiguous client messages into quote-verified project briefs
-              without AI scope hallucinations.
-            </p>
+
+            {hasResult && (
+              <div className="flex items-center gap-2">
+                {confirmDiscard ? (
+                  <div className="verba-fade-in flex items-center gap-2 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8] px-3 py-1.5 text-xs">
+                    <span className="font-semibold text-[#7E1D2A]">
+                      Discard edits?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleClear}
+                      className="cursor-pointer rounded bg-[#5B1A24] px-2 py-0.5 font-semibold text-[#FFFDF9] hover:bg-[#3E1018]"
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDiscard(false)}
+                      className="cursor-pointer rounded border border-[#DFD3C0] bg-[#FFFDF9] px-2 py-0.5 font-medium text-[#3E1018] hover:bg-[#EFE7DA]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRequestNewMessage}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    New Message
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+        </header>
 
-          {hasResult && (
-            <button
-              type="button"
-              onClick={handleClear}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              New Message
-            </button>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
         {/* Composer + Sample Requests (collapses into compact single-row preview bar once results load) */}
         {hasResult && !isComposerExpanded ? (
           <section
@@ -417,13 +444,22 @@ export function VerbaWorkspace() {
               maxLength={MAX_INPUT_CHARS}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !isAnalyzing) {
+                  e.preventDefault();
+                  handleAnalyze();
+                }
+              }}
               placeholder="Paste a WhatsApp message, email, or messy project note here..."
               className="w-full rounded-lg border border-[#DFD3C0] bg-[#F6F1E9]/50 p-3 text-[15px] leading-relaxed text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
             />
 
-            <div className="mt-1 flex justify-end font-mono-telemetry text-[11px] text-[#62564E]">
-              {inputText.length.toLocaleString()} /{" "}
-              {MAX_INPUT_CHARS.toLocaleString()} chars
+            <div className="mt-1 flex items-center justify-between text-[11px] text-[#62564E]">
+              <span>Tip: Press Ctrl/Cmd + Enter to verify</span>
+              <span className="font-mono-telemetry">
+                {inputText.length.toLocaleString()} /{" "}
+                {MAX_INPUT_CHARS.toLocaleString()} chars
+              </span>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -477,6 +513,57 @@ export function VerbaWorkspace() {
           </section>
         )}
 
+        {/* Empty Landing Framing Strip */}
+        {!hasResult && (
+          <section
+            aria-label="How Verba works"
+            className="grid gap-3 rounded-xl border border-[#DFD3C0] bg-[#EFE7DA]/55 p-4 sm:grid-cols-3"
+          >
+            <div className="flex items-start gap-3">
+              <span className="font-mono-telemetry text-xs font-bold text-[#5B1A24]">
+                01
+              </span>
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#3E1018]">
+                  Paste raw request
+                </h2>
+                <p className="mt-0.5 text-xs text-[#62564E]">
+                  Drop in any messy WhatsApp chat, email, or project note—or pick
+                  a sample above.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <span className="font-mono-telemetry text-xs font-bold text-[#5B1A24]">
+                02
+              </span>
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#3E1018]">
+                  Extract structured draft
+                </h2>
+                <p className="mt-0.5 text-xs text-[#62564E]">
+                  Separates confirmed requirements, unstated fields, and open
+                  client questions.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <span className="font-mono-telemetry text-xs font-bold text-[#5B1A24]">
+                03
+              </span>
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#3E1018]">
+                  Rust/WASM verifies quotes
+                </h2>
+                <p className="mt-0.5 text-xs text-[#62564E]">
+                  Downgrades ungrounded claims and highlights vague phrases with
+                  exact UTF-16 spans.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Results Workspace */}
         {hasResult && wasmResult && editableBrief && apiMeta && (
           <>
@@ -500,7 +587,7 @@ export function VerbaWorkspace() {
                   onClick={() => setMobileTab("questions")}
                   className="cursor-pointer font-semibold underline underline-offset-2 lg:hidden"
                 >
-                  View Questions ({questions.length})
+                  View Questions ({unansweredQuestionCount})
                 </button>
               </div>
             )}
@@ -548,7 +635,7 @@ export function VerbaWorkspace() {
                     : "text-[#3E1018] hover:bg-[#FFFDF9]/60"
                 }`}
               >
-                Questions ({questions.length})
+                Questions ({unansweredQuestionCount})
               </button>
             </div>
 
@@ -831,95 +918,33 @@ export function VerbaWorkspace() {
 
                   <BriefEditor
                     brief={editableBrief}
-                    onChange={setEditableBrief}
+                    questions={questions}
+                    readiness={liveReadiness ?? wasmResult.readiness}
+                    verificationSummary={wasmResult.verification.summary}
+                    onChange={(nextBrief) => {
+                      setEditableBrief(nextBrief);
+                      setHasUserEdits(true);
+                    }}
                   />
                 </div>
 
-                {/* Prioritized Client Questions */}
-                <section
-                  aria-label="Prioritized Client Questions"
-                  className={`rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs ${
+                {/* Editable, Checkable & Reorderable Client Questions */}
+                <div
+                  className={
                     mobileTab === "questions" ? "block" : "hidden lg:block"
-                  }`}
+                  }
                 >
-                  <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
-                    <div className="flex items-center gap-2">
-                      <HelpCircle className="h-4 w-4 text-[#5B1A24]" />
-                      <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
-                        Prioritized Client Questions ({questions.length})
-                      </h2>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCopyQuestions("plain")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
-                      >
-                        {copiedQuestions === "plain" ? (
-                          <Check className="h-3.5 w-3.5 text-[#1F5E3B]" />
-                        ) : (
-                          <FileText className="h-3.5 w-3.5 text-[#5B1A24]" />
-                        )}
-                        {copiedQuestions === "plain"
-                          ? "Copied!"
-                          : "Copy Plain Text"}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleCopyQuestions("markdown")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#5B1A24] bg-[#5B1A24] px-2.5 py-1.5 text-xs font-medium text-[#FFFDF9] transition hover:bg-[#3E1018]"
-                      >
-                        {copiedQuestions === "markdown" ? (
-                          <Check className="h-3.5 w-3.5" />
-                        ) : (
-                          <FileCode2 className="h-3.5 w-3.5" />
-                        )}
-                        {copiedQuestions === "markdown"
-                          ? "Copied!"
-                          : "Copy Markdown"}
-                      </button>
-                    </div>
-                  </header>
-
-                  {questions.length === 0 ? (
-                    <p className="p-4 text-sm text-[#62564E]">
-                      No open clarification questions detected.
-                    </p>
-                  ) : (
-                    <ol className="divide-y divide-[#E7DEC9]">
-                      {questions.map((q, idx) => (
-                        <li key={`${q.question}-${idx}`} className="p-4">
-                          <div className="flex items-start gap-3">
-                            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFE7DA] font-mono-telemetry text-xs font-semibold text-[#3E1018]">
-                              {idx + 1}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${priorityPillClasses(
-                                    q.priority
-                                  )}`}
-                                >
-                                  {q.priority} Priority
-                                </span>
-                              </div>
-                              <p className="mt-1.5 text-[15px] font-medium text-[#1F1B18]">
-                                {q.question}
-                              </p>
-                              {q.reason && (
-                                <p className="mt-1 text-xs text-[#62564E]">
-                                  Why it matters: {q.reason}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </section>
+                  <ClientQuestionsPanel
+                    questions={questions}
+                    brief={editableBrief}
+                    readiness={liveReadiness ?? wasmResult.readiness}
+                    verificationSummary={wasmResult.verification.summary}
+                    onChange={(nextQuestions) => {
+                      setQuestions(nextQuestions);
+                      setHasUserEdits(true);
+                    }}
+                  />
+                </div>
               </div>
             </div>
             <GuardrailAuditDrawer
@@ -931,7 +956,19 @@ export function VerbaWorkspace() {
             />
           </>
         )}
-      </main>
+        </main>
+      </div>
+
+      {/* White-Paper Print / PDF Brief Sheet */}
+      {hasResult && wasmResult && editableBrief && (
+        <PrintBriefSheet
+          originalText={analyzedText}
+          brief={editableBrief}
+          questions={questions}
+          readiness={liveReadiness ?? wasmResult.readiness}
+          verificationSummary={wasmResult.verification.summary}
+        />
+      )}
     </div>
   );
 }

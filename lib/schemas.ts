@@ -138,6 +138,16 @@ export interface DeliverableItem {
   checked: boolean;
 }
 
+export type QuestionTier = "Blocking" | "Clarifying";
+
+export interface EditableQuestion {
+  id: string;
+  tier: QuestionTier;
+  question: string;
+  reason: string;
+  answered: boolean;
+}
+
 export interface EditableBrief {
   goal: string;
   target_users: string;

@@ -5,7 +5,7 @@ import type {
 } from "./schemas";
 
 const VAGUE_REGEX =
-  /\b(modern|simple|quickly|asap|clean|nice|fast|soon|user[- ]friendly|responsive|affordable|professional|etc\.?)\b/i;
+  /\b(modern|simple|quickly|asap|clean|nice|fast|soon|user[- ]friendly|responsive|affordable|budget[- ]friendly|cheap|reasonable|professional|flexible|eventually|maybe|probably|hopefully|tbd|etc\.?)\b|around\s*[₹$€£~]?\s*\d+/i;
 
 const LIKE_REF_REGEX =
   /\b(?:look|looks|feel|feels|something|similar|site|website|app|design|style)?\s*\blike\s+([A-Z][\w.-]+|that|this)\b/;
@@ -21,6 +21,7 @@ const CONCRETE_PATTERNS: Array<{
   { pattern: /\b(dashboard|analytics|metrics|reporting|admin panel)\b/i, category: "Dashboard & Admin", title: "Analytics & management dashboard" },
   { pattern: /\b(landing page|marketing site|homepage|website|web app|portal|storefront)\b/i, category: "Web Platform", title: "Website / web platform" },
   { pattern: /\b(contact form|lead form|inquiry|newsletter|crm)\b/i, category: "Lead Capture", title: "Contact & lead capture form" },
+  { pattern: /\b(profile page|instructor|directory|team page)\b/i, category: "Content & Pages", title: "Profile & directory pages" },
   { pattern: /\b(gallery|portfolio|media|photo showcase)\b/i, category: "Content & Media", title: "Media gallery & showcase" },
   { pattern: /\b(blog|cms|articles|content)\b/i, category: "Content", title: "Content & CMS pages" },
   { pattern: /\b(mobile|ios|android)\b/i, category: "Platform", title: "Mobile experience support" },
@@ -72,13 +73,31 @@ function deriveVagueNounTitle(clause: string): { title: string; category: string
   return { title: "General scope expectations", category: "Design & Expectations" };
 }
 
+function stripChatPrefix(clause: string): string {
+  return clause
+    .replace(/^\[[^\]]+\]\s*[^:]{1,40}:\s*/i, "")
+    .replace(/^[-•*\d.)\s]+/, "")
+    .replace(/[.!?]+$/, "")
+    .trim();
+}
+
 function summarizeGoal(text: string, matchedTitles: string[]): string {
-  const firstClause = splitClauses(text)[0];
-  if (matchedTitles.length > 0 && firstClause && firstClause.length > 90) {
+  const substantive = splitClauses(text)
+    .map(stripChatPrefix)
+    .find(
+      (c) =>
+        c.length >= 16 &&
+        !/^(hi|hey|hello|hi team|thanks|thank you)\b/i.test(c)
+    );
+
+  if (matchedTitles.length > 0 && substantive && substantive.length > 90) {
     return `Deliver ${matchedTitles.slice(0, 2).join(" and ").toLowerCase()}`;
   }
-  if (firstClause) {
-    return firstClause.replace(/^[-•*\d.)\s]+/, "").replace(/[.!?]+$/, "").trim();
+  if (substantive) {
+    return substantive;
+  }
+  if (matchedTitles.length > 0) {
+    return `Deliver ${matchedTitles.slice(0, 2).join(" and ").toLowerCase()}`;
   }
   return "To be confirmed";
 }
@@ -162,7 +181,13 @@ export function runDeterministicFallback(text: string): AnalyzeDraftResponse {
       ? confirmedClauses.join("; ")
       : "To be confirmed";
 
-  const timeline = timelineMatch ? timelineMatch[0].trim() : "To be confirmed";
+  const hasTimelineHedging = /\b(flexible|eventually|if possible|maybe|tbd|soon|asap)\b/i.test(
+    text
+  );
+  const timeline =
+    timelineMatch && !hasTimelineHedging
+      ? timelineMatch[0].trim()
+      : "To be confirmed";
   const target_users = targetMatch ? targetMatch[1].trim() : "To be confirmed";
   const content_ownership = contentMatch
     ? `Client note: "${contentMatch[0].trim()}"`

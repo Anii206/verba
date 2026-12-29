@@ -28,4 +28,11 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
     summary: "Partial deliverables with unclear ownership & sign-off criteria",
     text: `Looking for an affordable redesign of our boutique coffee roastery storefront. Target users are wholesale cafe buyers and direct subscribers. Deliverables: homepage redesign, wholesale inquiry form, product catalog with roast filters, and Shopify checkout integration. We want a nice, modern aesthetic like Blue Bottle, mobile responsive, etc. We already have product photography ready, and we'd like to launch before October 15.`,
   },
+  {
+    id: "messy-whatsapp-inr",
+    label: "Messy WhatsApp + ₹ Budget",
+    channel: "WhatsApp Export",
+    summary: "Timestamps, emoji, ₹ budget, smart quotes & timeline contradiction",
+    text: `[12/29, 7:15 PM] Rohan (Client): Hey! 🚀 Need a “modern”, user-friendly booking portal for our yoga studio — budget is around ₹45k.\n[12/29, 7:16 PM] Rohan (Client): Must have online class booking, Razorpay checkout, and a clean instructor profile page like Mindbody.\n[12/29, 7:17 PM] Rohan (Client): Ideally need it live next Friday, though honestly flexible on launch date if copy takes longer.`,
+  },
 ];

@@ -1,22 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckSquare,
   Copy,
+  Eye,
+  HelpCircle,
+  Mail,
+  MessageSquare,
   FileCode2,
-  FileText,
   Plus,
+  Printer,
   Square,
   Trash2,
+  X,
 } from "lucide-react";
-import { formatBriefMarkdown, formatBriefPlainText } from "@/lib/exporters";
-import type { DeliverableItem, EditableBrief } from "@/lib/schemas";
+import {
+  formatEmailExport,
+  formatMarkdownSpec,
+  formatWhatsAppExport,
+} from "@/lib/exporters";
+import type {
+  DeliverableItem,
+  EditableBrief,
+  EditableQuestion,
+  QuestionTier,
+  ReadinessOutput,
+  VerificationSummary,
+} from "@/lib/schemas";
+
+type ExportChannel = "whatsapp" | "email" | "markdown";
 
 interface BriefEditorProps {
   brief: EditableBrief;
+  questions: EditableQuestion[];
+  readiness: ReadinessOutput;
+  verificationSummary: VerificationSummary;
   onChange: (next: EditableBrief) => void;
+}
+
+interface ClientQuestionsPanelProps {
+  questions: EditableQuestion[];
+  brief: EditableBrief;
+  readiness: ReadinessOutput;
+  verificationSummary: VerificationSummary;
+  onChange: (next: EditableQuestion[]) => void;
+}
+
+interface PrintBriefSheetProps {
+  originalText: string;
+  brief: EditableBrief;
+  questions: EditableQuestion[];
+  readiness: ReadinessOutput;
+  verificationSummary: VerificationSummary;
 }
 
 const SINGLE_FIELDS: Array<{
@@ -37,10 +76,57 @@ function isUnconfirmed(value: string): boolean {
   return trimmed.length === 0 || trimmed === "to be confirmed";
 }
 
-export function BriefEditor({ brief, onChange }: BriefEditorProps) {
+function channelLabel(channel: ExportChannel): string {
+  switch (channel) {
+    case "whatsapp":
+      return "WhatsApp / Chat";
+    case "email":
+      return "Email";
+    case "markdown":
+      return "Markdown Spec";
+  }
+}
+
+export function BriefEditor({
+  brief,
+  questions,
+  readiness,
+  verificationSummary,
+  onChange,
+}: BriefEditorProps) {
   const [newDeliverable, setNewDeliverable] = useState("");
-  const [copiedFormat, setCopiedFormat] = useState<"plain" | "markdown" | null>(
+  const [activeChannel, setActiveChannel] = useState<ExportChannel>("whatsapp");
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [omitAnswered, setOmitAnswered] = useState(true);
+  const [copiedChannel, setCopiedChannel] = useState<ExportChannel | null>(
     null
+  );
+
+  // Close export preview on Escape
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsPreviewOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isPreviewOpen]);
+
+  const exportPayloads = useMemo(
+    () => ({
+      whatsapp: formatWhatsAppExport(brief, questions, { omitAnswered }),
+      email: formatEmailExport(brief, questions, { omitAnswered }),
+      markdown: formatMarkdownSpec(
+        brief,
+        questions,
+        readiness,
+        verificationSummary,
+        { omitAnswered }
+      ),
+    }),
+    [brief, questions, readiness, verificationSummary, omitAnswered]
   );
 
   const handleFieldChange = (
@@ -78,7 +164,13 @@ export function BriefEditor({ brief, onChange }: BriefEditorProps) {
       deliverables:
         filtered.length > 0
           ? filtered
-          : [{ id: `del-${Date.now()}`, text: "To be confirmed", checked: false }],
+          : [
+              {
+                id: `del-${Date.now()}`,
+                text: "To be confirmed",
+                checked: false,
+              },
+            ],
     });
   };
 
@@ -100,15 +192,11 @@ export function BriefEditor({ brief, onChange }: BriefEditorProps) {
     setNewDeliverable("");
   };
 
-  const handleCopy = async (format: "plain" | "markdown") => {
-    const payload =
-      format === "plain"
-        ? formatBriefPlainText(brief)
-        : formatBriefMarkdown(brief);
-    await navigator.clipboard.writeText(payload);
-    setCopiedFormat(format);
+  const handleCopy = async (channel: ExportChannel) => {
+    await navigator.clipboard.writeText(exportPayloads[channel]);
+    setCopiedChannel(channel);
     window.setTimeout(() => {
-      setCopiedFormat((prev) => (prev === format ? null : prev));
+      setCopiedChannel((prev) => (prev === channel ? null : prev));
     }, 1800);
   };
 
@@ -117,45 +205,149 @@ export function BriefEditor({ brief, onChange }: BriefEditorProps) {
       aria-label="Editable Verified Brief"
       className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
-        <div>
-          <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
-            Verified Project Brief
-          </h2>
-          <p className="text-xs text-[#62564E]">
-            Inline-editable fields · Unstated details stay flagged as{" "}
-            <span className="font-medium text-[#8A4B08]">To be confirmed</span>
-          </p>
+      <header className="space-y-3 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
+              Verified Project Brief
+            </h2>
+            <p className="text-xs text-[#62564E]">
+              Inline-editable · Unstated fields remain{" "}
+              <span className="font-medium text-[#8A4B08]">To be confirmed</span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsPreviewOpen((prev) => !prev)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                isPreviewOpen
+                  ? "border-[#5B1A24] bg-[#F7EAEC] text-[#5B1A24]"
+                  : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              {isPreviewOpen ? "Hide Preview" : "Preview Export"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+            >
+              <Printer className="h-3.5 w-3.5 text-[#5B1A24]" />
+              Print / PDF
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleCopy("plain")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
-          >
-            {copiedFormat === "plain" ? (
-              <Check className="h-3.5 w-3.5 text-[#1F5E3B]" />
-            ) : (
-              <FileText className="h-3.5 w-3.5 text-[#5B1A24]" />
-            )}
-            {copiedFormat === "plain" ? "Copied!" : "Copy Plain Text"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleCopy("markdown")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#5B1A24] bg-[#5B1A24] px-2.5 py-1.5 text-xs font-medium text-[#FFFDF9] transition hover:bg-[#3E1018]"
-          >
-            {copiedFormat === "markdown" ? (
-              <Check className="h-3.5 w-3.5" />
-            ) : (
-              <FileCode2 className="h-3.5 w-3.5" />
-            )}
-            {copiedFormat === "markdown" ? "Copied!" : "Copy Markdown"}
-          </button>
+        {/* Multi-Channel Quick Copy Bar */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#62564E]">
+            Copy as:
+          </span>
+          {(
+            [
+              {
+                id: "whatsapp",
+                label: "WhatsApp / Chat",
+                icon: MessageSquare,
+              },
+              { id: "email", label: "Email", icon: Mail },
+              { id: "markdown", label: "Markdown Spec", icon: FileCode2 },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const copied = copiedChannel === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setActiveChannel(id);
+                  handleCopy(id);
+                }}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  copied
+                    ? "border-[#1F5E3B]/40 bg-[#E7F2EB] text-[#184B2E]"
+                    : id === "markdown"
+                    ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9] hover:bg-[#3E1018]"
+                    : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                }`}
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Icon className="h-3.5 w-3.5" />
+                )}
+                {copied ? "Copied" : label}
+              </button>
+            );
+          })}
         </div>
       </header>
+
+      {/* Collapsible Export Preview Panel */}
+      {isPreviewOpen && (
+        <div className="verba-fade-in border-b border-[#DFD3C0] bg-[#F6F1E9] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["whatsapp", "email", "markdown"] as const).map((channel) => (
+                <button
+                  key={channel}
+                  type="button"
+                  onClick={() => setActiveChannel(channel)}
+                  className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                    activeChannel === channel
+                      ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
+                      : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24]"
+                  }`}
+                >
+                  {channelLabel(channel)}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#4B413B]">
+                <input
+                  type="checkbox"
+                  checked={omitAnswered}
+                  onChange={(e) => setOmitAnswered(e.target.checked)}
+                  className="accent-[#5B1A24]"
+                />
+                Omit answered questions
+              </label>
+
+              <button
+                type="button"
+                onClick={() => handleCopy(activeChannel)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#5B1A24] px-2.5 py-1 text-xs font-semibold text-[#FFFDF9] transition hover:bg-[#3E1018]"
+              >
+                {copiedChannel === activeChannel ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copiedChannel === activeChannel ? "Copied" : "Copy"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen(false)}
+                aria-label="Close export preview"
+                className="cursor-pointer rounded p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <pre className="max-h-72 overflow-auto rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] p-3 font-mono-telemetry text-xs leading-relaxed text-[#1F1B18] whitespace-pre-wrap">
+            {exportPayloads[activeChannel]}
+          </pre>
+        </div>
+      )}
 
       <div className="space-y-4 p-4">
         <div className="grid gap-3.5 sm:grid-cols-2">
@@ -304,9 +496,393 @@ export function BriefEditor({ brief, onChange }: BriefEditorProps) {
 
         <div className="flex items-center justify-end gap-2 border-t border-[#E7DEC9] pt-2 text-[11px] text-[#62564E]">
           <Copy className="h-3 w-3" />
-          <span>Exports always reflect your latest inline edits.</span>
+          <span>Exports always reflect your latest brief and question edits.</span>
         </div>
       </div>
     </section>
+  );
+}
+
+export function ClientQuestionsPanel({
+  questions,
+  brief,
+  readiness,
+  verificationSummary,
+  onChange,
+}: ClientQuestionsPanelProps) {
+  const [newQuestionText, setNewQuestionText] = useState("");
+  const [newQuestionTier, setNewQuestionTier] =
+    useState<QuestionTier>("Blocking");
+  const [copiedChannel, setCopiedChannel] = useState<ExportChannel | null>(
+    null
+  );
+
+  const unansweredCount = questions.filter((q) => !q.answered).length;
+
+  const handleToggleAnswered = (id: string) => {
+    onChange(
+      questions.map((q) => (q.id === id ? { ...q, answered: !q.answered } : q))
+    );
+  };
+
+  const handleToggleTier = (id: string) => {
+    onChange(
+      questions.map((q) =>
+        q.id === id
+          ? {
+              ...q,
+              tier: q.tier === "Blocking" ? "Clarifying" : "Blocking",
+            }
+          : q
+      )
+    );
+  };
+
+  const handleEditQuestion = (id: string, text: string) => {
+    onChange(
+      questions.map((q) => (q.id === id ? { ...q, question: text } : q))
+    );
+  };
+
+  const handleMove = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= questions.length) return;
+    const next = [...questions];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIdx, 0, moved);
+    onChange(next);
+  };
+
+  const handleDelete = (id: string) => {
+    onChange(questions.filter((q) => q.id !== id));
+  };
+
+  const handleAddQuestion = () => {
+    const trimmed = newQuestionText.trim();
+    if (!trimmed) return;
+    const item: EditableQuestion = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      tier: newQuestionTier,
+      question: trimmed,
+      reason: "Added manually during brief review.",
+      answered: false,
+    };
+    onChange([...questions, item]);
+    setNewQuestionText("");
+  };
+
+  const handleCopyChannel = async (channel: ExportChannel) => {
+    const payload =
+      channel === "whatsapp"
+        ? formatWhatsAppExport(brief, questions, { omitAnswered: true })
+        : channel === "email"
+        ? formatEmailExport(brief, questions, { omitAnswered: true })
+        : formatMarkdownSpec(brief, questions, readiness, verificationSummary, {
+            omitAnswered: true,
+          });
+    await navigator.clipboard.writeText(payload);
+    setCopiedChannel(channel);
+    window.setTimeout(() => {
+      setCopiedChannel((prev) => (prev === channel ? null : prev));
+    }, 1800);
+  };
+
+  return (
+    <section
+      aria-label="Prioritized Client Questions"
+      className="rounded-xl border border-[#DFD3C0] bg-[#FFFDF9] shadow-xs"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7DEC9] bg-[#EFE7DA]/70 px-4 py-3 rounded-t-xl">
+        <div className="flex items-center gap-2">
+          <HelpCircle className="h-4 w-4 text-[#5B1A24]" />
+          <h2 className="font-editorial text-lg font-semibold text-[#3E1018]">
+            Client Questions ({unansweredCount} open)
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "whatsapp", label: "WhatsApp", icon: MessageSquare },
+              { id: "email", label: "Email", icon: Mail },
+              { id: "markdown", label: "Markdown", icon: FileCode2 },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const copied = copiedChannel === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleCopyChannel(id)}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  copied
+                    ? "border-[#1F5E3B]/40 bg-[#E7F2EB] text-[#184B2E]"
+                    : "border-[#DFD3C0] bg-[#FFFDF9] text-[#3E1018] hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                }`}
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Icon className="h-3.5 w-3.5 text-[#5B1A24]" />
+                )}
+                {copied ? "Copied" : label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {questions.length === 0 ? (
+        <p className="p-4 text-sm text-[#62564E]">
+          No client clarification questions yet. Add one below or click a vague
+          phrase in the Original Message.
+        </p>
+      ) : (
+        <ol className="divide-y divide-[#E7DEC9]">
+          {questions.map((q, idx) => (
+            <li
+              key={q.id}
+              className={`p-3.5 transition ${
+                q.answered ? "bg-[#F6F1E9]/60 opacity-70" : ""
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                <button
+                  type="button"
+                  aria-label={
+                    q.answered ? "Mark question unanswered" : "Mark answered"
+                  }
+                  onClick={() => handleToggleAnswered(q.id)}
+                  className="mt-1 cursor-pointer text-[#5B1A24] hover:text-[#3E1018]"
+                >
+                  {q.answered ? (
+                    <CheckSquare className="h-4 w-4 text-[#1F5E3B]" />
+                  ) : (
+                    <Square className="h-4 w-4 text-[#8D7D70]" />
+                  )}
+                </button>
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-telemetry text-[11px] font-semibold text-[#62564E]">
+                        #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTier(q.id)}
+                        title="Click to toggle Blocking / Clarifying"
+                        className={`cursor-pointer rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
+                          q.tier === "Blocking"
+                            ? "border-[#B95B66]/50 bg-[#F9E6E8] text-[#7E1D2A] hover:bg-[#F4D3D7]"
+                            : "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08] hover:bg-[#FAE3BE]"
+                        }`}
+                      >
+                        {q.tier}
+                      </button>
+                      {q.answered && (
+                        <span className="text-[11px] font-medium text-[#184B2E]">
+                          Answered (omitted from replies)
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMove(idx, -1)}
+                        aria-label="Move question up"
+                        className="cursor-pointer rounded p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === questions.length - 1}
+                        onClick={() => handleMove(idx, 1)}
+                        aria-label="Move question down"
+                        className="cursor-pointer rounded p-1 text-[#62564E] hover:bg-[#EFE7DA] hover:text-[#3E1018] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(q.id)}
+                        aria-label="Delete question"
+                        className="cursor-pointer rounded p-1 text-[#8D7D70] hover:bg-[#F9E6E8] hover:text-[#7E1D2A]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    value={q.question}
+                    onChange={(e) => handleEditQuestion(q.id, e.target.value)}
+                    aria-label={`Question ${idx + 1}`}
+                    className={`w-full resize-y rounded-md border border-transparent bg-[#F6F1E9]/45 px-2.5 py-1.5 text-sm focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
+                      q.answered
+                        ? "line-through text-[#62564E]"
+                        : "text-[#1F1B18]"
+                    }`}
+                  />
+
+                  {q.reason && (
+                    <p className="text-xs text-[#62564E]">
+                      Why it matters: {q.reason}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {/* Add Custom Question */}
+      <div className="border-t border-[#E7DEC9] bg-[#F6F1E9]/50 p-3.5 rounded-b-xl">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setNewQuestionTier((t) =>
+                t === "Blocking" ? "Clarifying" : "Blocking"
+              )
+            }
+            title="Toggle priority for new question"
+            className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+              newQuestionTier === "Blocking"
+                ? "border-[#B95B66]/50 bg-[#F9E6E8] text-[#7E1D2A]"
+                : "border-[#D8B480] bg-[#FDF1DC] text-[#8A4B08]"
+            }`}
+          >
+            {newQuestionTier}
+          </button>
+          <input
+            type="text"
+            value={newQuestionText}
+            onChange={(e) => setNewQuestionText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddQuestion();
+              }
+            }}
+            placeholder="Add a custom client question..."
+            className="min-w-[180px] flex-1 rounded-lg border border-[#DFD3C0] bg-[#FFFDF9] px-3 py-1.5 text-sm text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleAddQuestion}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#5B1A24] px-3 py-1.5 text-xs font-semibold text-[#FFFDF9] transition hover:bg-[#3E1018]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Question
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function PrintBriefSheet({
+  originalText,
+  brief,
+  questions,
+  readiness,
+  verificationSummary,
+}: PrintBriefSheetProps) {
+  const openQuestions = questions.filter((q) => !q.answered);
+
+  return (
+    <article className="print-only mx-auto max-w-3xl text-[#111111]">
+      <header className="border-b-2 border-[#3E1018] pb-3 mb-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <h1 className="font-editorial text-2xl font-bold text-[#3E1018]">
+            Verba — Verified Project Brief
+          </h1>
+          <span className="font-mono-telemetry text-xs text-[#444444]">
+            Readiness {readiness.score}% · {verificationSummary.verified_quote_count}/
+            {verificationSummary.total_requirements} quotes verified
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-[#444444]">
+          Rust/WASM quote verification · {verificationSummary.downgraded_count}{" "}
+          AI-assumed items downgraded · {readiness.blocking_unknowns} blocking
+          unknowns
+        </p>
+      </header>
+
+      <section className="print-avoid-break mb-5">
+        <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+          Original Client Request
+        </h2>
+        <blockquote className="border-l-2 border-[#5B1A24] pl-3 text-xs leading-relaxed text-[#222222] whitespace-pre-wrap">
+          {originalText}
+        </blockquote>
+      </section>
+
+      <section className="print-avoid-break mb-5">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+          Structured Brief
+        </h2>
+        <table className="w-full border-collapse text-xs">
+          <tbody>
+            {SINGLE_FIELDS.map((field) => {
+              const val = brief[field.key];
+              const unconfirmed = isUnconfirmed(val);
+              return (
+                <tr key={field.key} className="border-b border-[#CCCCCC]">
+                  <th className="w-44 py-2 pr-3 text-left font-semibold align-top text-[#222222]">
+                    {field.label}
+                  </th>
+                  <td className="py-2 align-top">
+                    {unconfirmed ? (
+                      <span className="inline-block rounded border border-[#8A4B08] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#8A4B08]">
+                        To be confirmed
+                      </span>
+                    ) : (
+                      val
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="print-avoid-break mb-5">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+          Deliverables Checklist
+        </h2>
+        <ul className="space-y-1 text-xs">
+          {brief.deliverables.map((d) => (
+            <li key={d.id}>
+              {d.checked ? "☑" : "☐"} {d.text}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="print-avoid-break">
+        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
+          Open Client Clarification Questions ({openQuestions.length})
+        </h2>
+        {openQuestions.length === 0 ? (
+          <p className="text-xs text-[#444444]">No open questions remaining.</p>
+        ) : (
+          <ol className="list-decimal space-y-1.5 pl-4 text-xs">
+            {openQuestions.map((q) => (
+              <li key={q.id}>
+                <strong>[{q.tier}]</strong> {q.question}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </article>
   );
 }
