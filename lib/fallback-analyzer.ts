@@ -15,6 +15,11 @@ const CONCRETE_PATTERNS: Array<{
   category: string;
   title: string;
 }> = [
+  { pattern: /\b(upi\s+payment\s+link|upi\s+checkout|\bupi\b)\b/i, category: "Payments", title: "UPI payment link" },
+  { pattern: /\b(whatsapp\s+reminders?|automated\s+whatsapp)\b/i, category: "Notifications", title: "Automated WhatsApp reminders" },
+  { pattern: /\b(google\s+maps\s+embed|google\s+maps)\b/i, category: "Integrations", title: "Google Maps embed" },
+  { pattern: /\b(slack\s+alert|slack\s+notification)\b/i, category: "Integrations", title: "Overdue invoice Slack alerts" },
+  { pattern: /\b(minimum[- ]order\s+calculator|cart\s+calculator)\b/i, category: "Core Features", title: "Wholesale minimum-order calculator" },
   { pattern: /\b(auth|login|sign ?up|sso|accounts?)\b/i, category: "Authentication", title: "User authentication & accounts" },
   { pattern: /\b(stripe|paypal|razorpay|checkout|payment|billing|invoice|subscription)\b/i, category: "Payments", title: "Payment & billing integration" },
   { pattern: /\b(booking|calendar|appointment|schedul\w*)\b/i, category: "Core Features", title: "Booking & scheduling flow" },
@@ -30,16 +35,16 @@ const CONCRETE_PATTERNS: Array<{
 ];
 
 const TIMELINE_EXPLICIT_REGEX =
-  /\b(\d+\s*(?:days?|weeks?|months?)|by\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*\d{0,2}|q[1-4]\s*\d{0,4}|end of (?:this|next)\s+(?:week|month)|next\s+(?:monday|tuesday|wednesday|thursday|friday|month|quarter))\b/i;
+  /\b(\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{2,4}|\d+\s*(?:days?|weeks?|months?)|by\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*\d{0,2}|q[1-4]\s*\d{0,4}|end of (?:this|next)\s+(?:week|month)|next\s+(?:monday|tuesday|wednesday|thursday|friday|month|quarter))\b/i;
 
 const TARGET_USER_REGEX =
   /\bfor\s+([a-z0-9 ,&-]{3,45}?)(?=[.,;\n]|who|that|with|to|$)/i;
 
 const CONTENT_OWNERSHIP_REGEX =
-  /\b(we will provide|we have|client will supply|copy is ready|brand guide|figma|photos ready|assets ready|need copywriting|write the copy)\b/i;
+  /\b(we will provide|we'll provide|we have|client team will supply|client will supply|our (?:founder|designer|product designer) is (?:supplying|writing)|copy is ready|brand guide|figma|photos ready|assets ready|need copywriting|write the copy)\b/i;
 
 const ACCEPTANCE_REGEX =
-  /\b(acceptance criteria|definition of done|must pass|wcag|lighthouse|99\.9%|conversion|kpi|sign[- ]off)\b/i;
+  /\b(acceptance criteria|definition of done|must pass|wcag|lighthouse|99\.9%|conversion|kpi|sign[- ]off(?:\s+(?:means|requires))?)\b/i;
 
 function splitClauses(text: string): string[] {
   return text
@@ -103,10 +108,16 @@ function summarizeGoal(text: string, matchedTitles: string[]): string {
 }
 
 export function runDeterministicFallback(text: string): AnalyzeDraftResponse {
+  const rounds = text
+    .split(/\n{2,}/)
+    .map((r) => r.trim())
+    .filter(Boolean);
+  const latestRound = rounds[rounds.length - 1] ?? text;
+
   const clauses = splitClauses(text);
   const requirements: DraftRequirement[] = [];
   const deliverables: string[] = [];
-  const seenTitles = new Set<string>();
+  const seenIndex = new Map<string, number>();
 
   for (const clause of clauses) {
     const matchedConcreteList = CONCRETE_PATTERNS.filter((c) => c.pattern.test(clause));
@@ -115,33 +126,46 @@ export function runDeterministicFallback(text: string): AnalyzeDraftResponse {
     if (matchedConcreteList.length > 0) {
       for (const matchedConcrete of matchedConcreteList) {
         const dedupeKey = matchedConcrete.title.toLowerCase();
-        if (seenTitles.has(dedupeKey)) continue;
-        seenTitles.add(dedupeKey);
+        const existingIdx = seenIndex.get(dedupeKey);
+        const nextStatus: DraftRequirement["status"] = hasVague
+          ? "Unclear"
+          : "Confirmed";
+        const nextNote = hasVague
+          ? "Concrete feature named, but paired with vague quality or timeline terms."
+          : "Explicitly requested in the client message.";
 
-        if (hasVague) {
-          requirements.push({
-            title: matchedConcrete.title,
-            category: matchedConcrete.category,
-            status: "Unclear",
-            quote: clause,
-            note: "Concrete feature named, but paired with vague quality or timeline terms.",
-          });
-        } else {
-          requirements.push({
-            title: matchedConcrete.title,
-            category: matchedConcrete.category,
-            status: "Confirmed",
-            quote: clause,
-            note: "Explicitly requested in the client message.",
-          });
+        if (existingIdx !== undefined) {
+          // Allow later clear/confirmed clauses to upgrade earlier Unclear items
+          if (
+            requirements[existingIdx].status !== "Confirmed" &&
+            nextStatus === "Confirmed"
+          ) {
+            requirements[existingIdx] = {
+              title: matchedConcrete.title,
+              category: matchedConcrete.category,
+              status: "Confirmed",
+              quote: clause,
+              note: "Clarified and confirmed in follow-up client message.",
+            };
+          }
+          continue;
         }
+
+        seenIndex.set(dedupeKey, requirements.length);
+        requirements.push({
+          title: matchedConcrete.title,
+          category: matchedConcrete.category,
+          status: nextStatus,
+          quote: clause,
+          note: nextNote,
+        });
         deliverables.push(matchedConcrete.title);
       }
     } else if (hasVague) {
       const { title, category } = deriveVagueNounTitle(clause);
       const dedupeKey = title.toLowerCase();
-      if (seenTitles.has(dedupeKey)) continue;
-      seenTitles.add(dedupeKey);
+      if (seenIndex.has(dedupeKey)) continue;
+      seenIndex.set(dedupeKey, requirements.length);
 
       requirements.push({
         title,
@@ -163,10 +187,28 @@ export function runDeterministicFallback(text: string): AnalyzeDraftResponse {
     });
   }
 
-  const timelineMatch = text.match(TIMELINE_EXPLICIT_REGEX);
+  const latestTimelineMatch = latestRound.match(TIMELINE_EXPLICIT_REGEX);
+  const latestHasHedging =
+    /\b(flexible|eventually|if possible|maybe|tbd|soon|asap)\b/i.test(
+      latestRound
+    );
+  const fallbackTimelineMatch = text.match(TIMELINE_EXPLICIT_REGEX);
+  const fallbackHasHedging =
+    /\b(flexible|eventually|if possible|maybe|tbd|soon|asap)\b/i.test(text);
+
+  const timelineMatch =
+    latestTimelineMatch && !latestHasHedging
+      ? latestTimelineMatch
+      : fallbackTimelineMatch && !fallbackHasHedging
+      ? fallbackTimelineMatch
+      : null;
+
   const targetMatch = text.match(TARGET_USER_REGEX);
-  const contentMatch = text.match(CONTENT_OWNERSHIP_REGEX);
-  const acceptanceMatch = text.match(ACCEPTANCE_REGEX);
+  const contentMatch =
+    latestRound.match(CONTENT_OWNERSHIP_REGEX) ??
+    text.match(CONTENT_OWNERSHIP_REGEX);
+  const acceptanceMatch =
+    latestRound.match(ACCEPTANCE_REGEX) ?? text.match(ACCEPTANCE_REGEX);
 
   const uniqueDeliverables = Array.from(new Set(deliverables));
 
@@ -181,13 +223,7 @@ export function runDeterministicFallback(text: string): AnalyzeDraftResponse {
       ? confirmedClauses.join("; ")
       : "To be confirmed";
 
-  const hasTimelineHedging = /\b(flexible|eventually|if possible|maybe|tbd|soon|asap)\b/i.test(
-    text
-  );
-  const timeline =
-    timelineMatch && !hasTimelineHedging
-      ? timelineMatch[0].trim()
-      : "To be confirmed";
+  const timeline = timelineMatch ? timelineMatch[0].trim() : "To be confirmed";
   const target_users = targetMatch ? targetMatch[1].trim() : "To be confirmed";
   const content_ownership = contentMatch
     ? `Client note: "${contentMatch[0].trim()}"`
@@ -203,6 +239,14 @@ export function runDeterministicFallback(text: string): AnalyzeDraftResponse {
       status: "Missing",
       quote: "",
       note: "No specific target date or sprint duration was provided.",
+    });
+  } else if (rounds.length > 1) {
+    requirements.push({
+      title: "Concrete launch timeline & milestones",
+      category: "Timeline",
+      status: "Confirmed",
+      quote: timeline,
+      note: "Explicit target date confirmed in client reply.",
     });
   }
   if (content_ownership === "To be confirmed") {

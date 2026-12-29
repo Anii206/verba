@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type {
   ContradictionMatch,
+  RevisionSection,
   VagueTermMatch,
   VerifiedRequirement,
 } from "@/lib/schemas";
@@ -26,6 +27,7 @@ export interface HighlightTarget {
 
 interface SourceHighlighterProps {
   originalText: string;
+  sections?: RevisionSection[];
   requirements: VerifiedRequirement[];
   vagueTerms: VagueTermMatch[];
   contradictions: ContradictionMatch[];
@@ -67,11 +69,19 @@ function buildLayeredSegments(
   requirements: VerifiedRequirement[],
   vagueTerms: VagueTermMatch[],
   activeHighlight: HighlightTarget | null,
-  hoveredSpan: [number, number] | null
+  hoveredSpan: [number, number] | null,
+  sections?: RevisionSection[]
 ): TextSegment[] {
   if (!text) return [];
 
   const boundaries = new Set<number>([0, text.length]);
+
+  if (sections && sections.length >= 2) {
+    for (const sec of sections) {
+      if (sec.start >= 0 && sec.start <= text.length) boundaries.add(sec.start);
+      if (sec.end >= 0 && sec.end <= text.length) boundaries.add(sec.end);
+    }
+  }
 
   const quoteSpans: Array<{
     start: number;
@@ -163,6 +173,7 @@ function buildLayeredSegments(
 
 export function SourceHighlighter({
   originalText,
+  sections,
   requirements,
   vagueTerms,
   contradictions,
@@ -189,9 +200,10 @@ export function SourceHighlighter({
         requirements,
         vagueTerms,
         activeHighlight,
-        hoveredSpan
+        hoveredSpan,
+        sections
       ),
-    [originalText, requirements, vagueTerms, activeHighlight, hoveredSpan]
+    [originalText, requirements, vagueTerms, activeHighlight, hoveredSpan, sections]
   );
 
   // Close popover when source text changes
@@ -293,83 +305,80 @@ export function SourceHighlighter({
 
       <div className="max-h-[420px] overflow-y-auto px-4 py-4 text-[15px] leading-7 text-[#1F1B18] whitespace-pre-wrap break-words [overflow-wrap:anywhere] lg:max-h-[520px]">
         {segments.map((seg, idx) => {
+          const sectionStart =
+            sections && sections.length >= 2
+              ? sections.find((s) => s.start === seg.start)
+              : undefined;
+          const isInterSectionGap =
+            sections &&
+            sections.length >= 2 &&
+            seg.text.trim().length === 0 &&
+            sections.some((s) => s.end === seg.start);
+
           const hasVague = Boolean(seg.vagueTerm);
           const hasQuote = seg.quoteKind !== null && seg.reqIndex !== null;
 
-          if (!seg.isSelected && !hasVague && !hasQuote && !seg.isHovered) {
-            return (
-              <span key={`${seg.start}-${seg.end}-${idx}`}>{seg.text}</span>
-            );
-          }
+          let node: React.ReactNode;
 
-          let className = "rounded-[2px] transition-colors ";
-          if (seg.isSelected) {
-            className +=
-              "highlight-active bg-[#5B1A24] py-[1px] text-[#FFFDF9] font-medium ";
-            if (hasVague) {
+          if (isInterSectionGap) {
+            node = null;
+          } else if (!seg.isSelected && !hasVague && !hasQuote && !seg.isHovered) {
+            node = <span>{seg.text}</span>;
+          } else {
+            let className = "rounded-[2px] transition-colors ";
+            if (seg.isSelected) {
               className +=
-                "underline decoration-[#F5C78E] decoration-wavy underline-offset-[5px] cursor-pointer ";
-            }
-          } else if (hasVague && hasQuote) {
-            className +=
-              "bg-[#FCEBD0] text-[#6B3706] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#F9DFB8] ";
-          } else if (hasVague) {
-            className +=
-              "bg-[#FDF1DC] text-[#7A4106] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FAE3BE] ";
-          } else if (seg.quoteKind === "confirmed") {
-            className +=
-              "bg-[#E7F2EB] text-[#184B2E] cursor-pointer hover:bg-[#D5EAD9] ";
-          } else if (seg.quoteKind === "unclear") {
-            className +=
-              "bg-[#F7ECE0] text-[#6D3B09] cursor-pointer hover:bg-[#F0DEC9] ";
-          }
-
-          if (!seg.isSelected && seg.isHovered) {
-            className += "ring-1 ring-[#5B1A24]/45 ";
-          }
-
-          const tooltip = hasVague
-            ? `Click to inspect vague term: "${seg.vagueTerm!.term}"`
-            : seg.quoteLabel;
-
-          return (
-            <mark
-              key={
-                seg.isSelected
-                  ? `${seg.start}-${seg.end}-${idx}-p${activeHighlight?.pulseKey ?? 0}`
-                  : `${seg.start}-${seg.end}-${idx}`
+                "highlight-active bg-[#5B1A24] py-[1px] text-[#FFFDF9] font-medium ";
+              if (hasVague) {
+                className +=
+                  "underline decoration-[#F5C78E] decoration-wavy underline-offset-[5px] cursor-pointer ";
               }
-              ref={idx === firstActiveIdx ? activeMarkRef : undefined}
-              data-vague-trigger={hasVague ? "true" : undefined}
-              role={hasVague || hasQuote ? "button" : undefined}
-              tabIndex={hasVague || hasQuote ? 0 : undefined}
-              title={tooltip}
-              onMouseEnter={() => {
-                if (hasVague && seg.vagueTerm) {
-                  onHoverSpan(seg.vagueTerm.span);
-                } else if (hasQuote && seg.reqIndex !== null) {
-                  const reqSpan = requirements[seg.reqIndex]?.span;
-                  if (reqSpan) onHoverSpan(reqSpan);
+            } else if (hasVague && hasQuote) {
+              className +=
+                "bg-[#FCEBD0] text-[#6B3706] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#F9DFB8] ";
+            } else if (hasVague) {
+              className +=
+                "bg-[#FDF1DC] text-[#7A4106] underline decoration-[#C9832B] decoration-wavy underline-offset-[5px] cursor-pointer hover:bg-[#FAE3BE] ";
+            } else if (seg.quoteKind === "confirmed") {
+              className +=
+                "bg-[#E7F2EB] text-[#184B2E] cursor-pointer hover:bg-[#D5EAD9] ";
+            } else if (seg.quoteKind === "unclear") {
+              className +=
+                "bg-[#F7ECE0] text-[#6D3B09] cursor-pointer hover:bg-[#F0DEC9] ";
+            }
+
+            if (!seg.isSelected && seg.isHovered) {
+              className += "ring-1 ring-[#5B1A24]/45 ";
+            }
+
+            const tooltip = hasVague
+              ? `Click to inspect vague term: "${seg.vagueTerm!.term}"`
+              : seg.quoteLabel;
+
+            node = (
+              <mark
+                key={
+                  seg.isSelected
+                    ? `${seg.start}-${seg.end}-${idx}-p${activeHighlight?.pulseKey ?? 0}`
+                    : `${seg.start}-${seg.end}-${idx}`
                 }
-              }}
-              onMouseLeave={() => {
-                if (hasVague || hasQuote) onHoverSpan(null);
-              }}
-              onClick={(e) => {
-                if (hasVague && seg.vagueTerm) {
-                  onSelectVagueTerm(seg.vagueTerm);
-                  openPopoverForTerm(
-                    seg.vagueTerm,
-                    e.currentTarget.getBoundingClientRect()
-                  );
-                } else if (hasQuote && seg.reqIndex !== null) {
-                  const req = requirements[seg.reqIndex];
-                  if (req) onSelectQuoteSpan(seg.reqIndex, req);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
+                ref={idx === firstActiveIdx ? activeMarkRef : undefined}
+                data-vague-trigger={hasVague ? "true" : undefined}
+                role={hasVague || hasQuote ? "button" : undefined}
+                tabIndex={hasVague || hasQuote ? 0 : undefined}
+                title={tooltip}
+                onMouseEnter={() => {
+                  if (hasVague && seg.vagueTerm) {
+                    onHoverSpan(seg.vagueTerm.span);
+                  } else if (hasQuote && seg.reqIndex !== null) {
+                    const reqSpan = requirements[seg.reqIndex]?.span;
+                    if (reqSpan) onHoverSpan(reqSpan);
+                  }
+                }}
+                onMouseLeave={() => {
+                  if (hasVague || hasQuote) onHoverSpan(null);
+                }}
+                onClick={(e) => {
                   if (hasVague && seg.vagueTerm) {
                     onSelectVagueTerm(seg.vagueTerm);
                     openPopoverForTerm(
@@ -380,12 +389,38 @@ export function SourceHighlighter({
                     const req = requirements[seg.reqIndex];
                     if (req) onSelectQuoteSpan(seg.reqIndex, req);
                   }
-                }
-              }}
-              className={className.trim()}
-            >
-              {seg.text}
-            </mark>
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (hasVague && seg.vagueTerm) {
+                      onSelectVagueTerm(seg.vagueTerm);
+                      openPopoverForTerm(
+                        seg.vagueTerm,
+                        e.currentTarget.getBoundingClientRect()
+                      );
+                    } else if (hasQuote && seg.reqIndex !== null) {
+                      const req = requirements[seg.reqIndex];
+                      if (req) onSelectQuoteSpan(seg.reqIndex, req);
+                    }
+                  }
+                }}
+                className={className.trim()}
+              >
+                {seg.text}
+              </mark>
+            );
+          }
+
+          return (
+            <Fragment key={`${seg.start}-${seg.end}-${idx}`}>
+              {sectionStart && (
+                <div className="my-2.5 first:mt-0 flex items-center gap-2 border-b border-[#E7DEC9] pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#5B1A24] select-none">
+                  <span>{sectionStart.label}</span>
+                </div>
+              )}
+              {node}
+            </Fragment>
           );
         })}
       </div>

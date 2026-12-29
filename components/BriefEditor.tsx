@@ -39,6 +39,8 @@ interface BriefEditorProps {
   questions: EditableQuestion[];
   readiness: ReadinessOutput;
   verificationSummary: VerificationSummary;
+  revisionLabel?: string;
+  readOnly?: boolean;
   onChange: (next: EditableBrief) => void;
 }
 
@@ -47,6 +49,8 @@ interface ClientQuestionsPanelProps {
   brief: EditableBrief;
   readiness: ReadinessOutput;
   verificationSummary: VerificationSummary;
+  revisionLabel?: string;
+  readOnly?: boolean;
   onChange: (next: EditableQuestion[]) => void;
 }
 
@@ -56,6 +60,7 @@ interface PrintBriefSheetProps {
   questions: EditableQuestion[];
   readiness: ReadinessOutput;
   verificationSummary: VerificationSummary;
+  revisionLabel?: string;
 }
 
 const SINGLE_FIELDS: Array<{
@@ -92,6 +97,8 @@ export function BriefEditor({
   questions,
   readiness,
   verificationSummary,
+  revisionLabel,
+  readOnly = false,
   onChange,
 }: BriefEditorProps) {
   const [newDeliverable, setNewDeliverable] = useState("");
@@ -116,17 +123,23 @@ export function BriefEditor({
 
   const exportPayloads = useMemo(
     () => ({
-      whatsapp: formatWhatsAppExport(brief, questions, { omitAnswered }),
-      email: formatEmailExport(brief, questions, { omitAnswered }),
+      whatsapp: formatWhatsAppExport(brief, questions, {
+        omitAnswered,
+        revisionLabel,
+      }),
+      email: formatEmailExport(brief, questions, {
+        omitAnswered,
+        revisionLabel,
+      }),
       markdown: formatMarkdownSpec(
         brief,
         questions,
         readiness,
         verificationSummary,
-        { omitAnswered }
+        { omitAnswered, revisionLabel }
       ),
     }),
-    [brief, questions, readiness, verificationSummary, omitAnswered]
+    [brief, questions, readiness, verificationSummary, omitAnswered, revisionLabel]
   );
 
   const handleFieldChange = (
@@ -386,9 +399,10 @@ export function BriefEditor({
                   <textarea
                     id={`brief-${field.key}`}
                     rows={2}
+                    readOnly={readOnly}
                     value={val}
                     onChange={(e) =>
-                      handleFieldChange(field.key, e.target.value)
+                      !readOnly && handleFieldChange(field.key, e.target.value)
                     }
                     className="w-full resize-y rounded-md border border-transparent bg-[#FFFDF9]/80 px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
                   />
@@ -396,9 +410,10 @@ export function BriefEditor({
                   <input
                     id={`brief-${field.key}`}
                     type="text"
+                    readOnly={readOnly}
                     value={val}
                     onChange={(e) =>
-                      handleFieldChange(field.key, e.target.value)
+                      !readOnly && handleFieldChange(field.key, e.target.value)
                     }
                     className="w-full rounded-md border border-transparent bg-[#FFFDF9]/80 px-2.5 py-1.5 text-sm text-[#1F1B18] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
                   />
@@ -514,6 +529,8 @@ export function ClientQuestionsPanel({
   brief,
   readiness,
   verificationSummary,
+  revisionLabel,
+  readOnly = false,
   onChange,
 }: ClientQuestionsPanelProps) {
   const [newQuestionText, setNewQuestionText] = useState("");
@@ -580,11 +597,18 @@ export function ClientQuestionsPanel({
   const handleCopyChannel = async (channel: ExportChannel) => {
     const payload =
       channel === "whatsapp"
-        ? formatWhatsAppExport(brief, questions, { omitAnswered: true })
+        ? formatWhatsAppExport(brief, questions, {
+            omitAnswered: true,
+            revisionLabel,
+          })
         : channel === "email"
-        ? formatEmailExport(brief, questions, { omitAnswered: true })
+        ? formatEmailExport(brief, questions, {
+            omitAnswered: true,
+            revisionLabel,
+          })
         : formatMarkdownSpec(brief, questions, readiness, verificationSummary, {
             omitAnswered: true,
+            revisionLabel,
           });
     await navigator.clipboard.writeText(payload);
     setCopiedChannel(channel);
@@ -725,8 +749,11 @@ export function ClientQuestionsPanel({
 
                   <textarea
                     rows={2}
+                    readOnly={readOnly}
                     value={q.question}
-                    onChange={(e) => handleEditQuestion(q.id, e.target.value)}
+                    onChange={(e) =>
+                      !readOnly && handleEditQuestion(q.id, e.target.value)
+                    }
                     aria-label={`Question ${idx + 1}`}
                     className={`w-full resize-y rounded-md border border-transparent bg-[#F6F1E9]/45 px-2.5 py-1.5 text-sm focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none ${
                       q.answered
@@ -799,6 +826,7 @@ export function PrintBriefSheet({
   questions,
   readiness,
   verificationSummary,
+  revisionLabel,
 }: PrintBriefSheetProps) {
   const openQuestions = questions.filter((q) => !q.answered);
 
@@ -810,7 +838,8 @@ export function PrintBriefSheet({
             Verba — Verified Project Brief
           </h1>
           <span className="font-mono-telemetry text-xs text-[#444444]">
-            Readiness {readiness.score}% · {verificationSummary.verified_quote_count}/
+            {revisionLabel ? `${revisionLabel} · ` : ""}Readiness{" "}
+            {readiness.score}% · {verificationSummary.verified_quote_count}/
             {verificationSummary.total_requirements} quotes verified
           </span>
         </div>

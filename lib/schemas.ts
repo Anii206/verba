@@ -151,6 +151,69 @@ export interface PreflightScanOutput {
   conflict_categories: string[];
 }
 
+export interface UpgradedItem {
+  title: string;
+  from_status: RequirementStatus;
+  to_status: RequirementStatus;
+  kind: "newly_confirmed" | "clarified" | "regressed";
+  match_score: number;
+  quote: string;
+  span: [number, number] | null;
+}
+
+export interface ScopeAdditionItem {
+  title: string;
+  category: string;
+  status: RequirementStatus;
+  quote: string;
+  span: [number, number] | null;
+}
+
+export interface RemovedRequirementItem {
+  title: string;
+  category: string;
+  status: RequirementStatus;
+}
+
+export interface RevisionDiffOutput {
+  readiness_before: number;
+  readiness_after: number;
+  readiness_delta: number;
+  confirmed_before: number;
+  confirmed_after: number;
+  downgraded_after: number;
+  tbc_before: number;
+  tbc_after: number;
+  tbc_delta: number;
+  newly_confirmed: UpgradedItem[];
+  upgraded_items: UpgradedItem[];
+  scope_additions: ScopeAdditionItem[];
+  removed_or_deferred: RemovedRequirementItem[];
+  resolved_conflicts: ContradictionMatch[];
+  new_conflicts: ContradictionMatch[];
+}
+
+export interface RevisionSection {
+  label: string;
+  start: number;
+  end: number;
+}
+
+export interface RevisionSnapshot {
+  id: string;
+  roundNumber: number;
+  label: string;
+  canonicalText: string;
+  sections: RevisionSection[];
+  mode: "ai" | "fallback";
+  model: string;
+  fallback_reason?: FallbackReason;
+  wasmResult: WasmVerificationResult;
+  brief: EditableBrief;
+  questions: EditableQuestion[];
+  diffFromPrev: RevisionDiffOutput | null;
+}
+
 export interface WasmVerificationResult {
   verification: VerificationOutput;
   vagueScan: VagueScanOutput;

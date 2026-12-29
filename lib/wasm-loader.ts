@@ -4,6 +4,7 @@ import type {
   EditableBrief,
   PreflightScanOutput,
   ReadinessOutput,
+  RevisionDiffOutput,
   VagueScanOutput,
   VerificationOutput,
   WasmVerificationResult,
@@ -16,6 +17,14 @@ interface VerbaWasmModule {
   scan_contradictions: (originalText: string) => string;
   preflight_scan: (originalText: string) => string;
   compute_readiness: (verifiedJson: string, briefJson: string) => string;
+  diff_revisions: (
+    prevVerifiedJson: string,
+    nextVerifiedJson: string,
+    prevReadinessJson: string,
+    nextReadinessJson: string,
+    prevConflictsJson: string,
+    nextConflictsJson: string
+  ) => string;
 }
 
 export function warmUpVerbaWasm(): void {
@@ -74,7 +83,8 @@ function parseWasmJson<T>(raw: string): T {
 
 export async function runWasmVerification(
   originalText: string,
-  draft: AnalyzeDraftResponse
+  draft: AnalyzeDraftResponse,
+  conflictSlice?: { text: string; utf16Offset: number }
 ): Promise<WasmVerificationResult> {
   const mod = await loadVerbaWasm();
   const start = performance.now();
@@ -84,7 +94,9 @@ export async function runWasmVerification(
     JSON.stringify({ requirements: draft.requirements })
   );
   const vagueRaw = mod.scan_vague_terms(originalText);
-  const contradictionsRaw = mod.scan_contradictions(originalText);
+  const conflictTargetText = conflictSlice ? conflictSlice.text : originalText;
+  const conflictOffset = conflictSlice ? conflictSlice.utf16Offset : 0;
+  const contradictionsRaw = mod.scan_contradictions(conflictTargetText);
   const readinessRaw = mod.compute_readiness(
     verifiedRaw,
     JSON.stringify(draft.brief)
@@ -94,7 +106,25 @@ export async function runWasmVerification(
 
   const verification = parseWasmJson<VerificationOutput>(verifiedRaw);
   const vagueScan = parseWasmJson<VagueScanOutput>(vagueRaw);
-  const contradictions = parseWasmJson<ContradictionScanOutput>(contradictionsRaw);
+  const rawContradictions =
+    parseWasmJson<ContradictionScanOutput>(contradictionsRaw);
+  const contradictions: ContradictionScanOutput =
+    conflictOffset === 0
+      ? rawContradictions
+      : {
+          count: rawContradictions.count,
+          contradictions: rawContradictions.contradictions.map((c) => ({
+            ...c,
+            span_a: [
+              c.span_a[0] + conflictOffset,
+              c.span_a[1] + conflictOffset,
+            ],
+            span_b: [
+              c.span_b[0] + conflictOffset,
+              c.span_b[1] + conflictOffset,
+            ],
+          })),
+        };
   const readiness = parseWasmJson<ReadinessOutput>(readinessRaw);
 
   return {
@@ -104,6 +134,26 @@ export async function runWasmVerification(
     readiness,
     executionMs,
   };
+}
+
+export async function runRevisionDiff(params: {
+  prevVerification: VerificationOutput;
+  nextVerification: VerificationOutput;
+  prevReadiness: ReadinessOutput;
+  nextReadiness: ReadinessOutput;
+  prevConflicts: ContradictionScanOutput;
+  nextConflicts: ContradictionScanOutput;
+}): Promise<RevisionDiffOutput> {
+  const mod = await loadVerbaWasm();
+  const raw = mod.diff_revisions(
+    JSON.stringify(params.prevVerification),
+    JSON.stringify(params.nextVerification),
+    JSON.stringify(params.prevReadiness),
+    JSON.stringify(params.nextReadiness),
+    JSON.stringify(params.prevConflicts),
+    JSON.stringify(params.nextConflicts)
+  );
+  return parseWasmJson<RevisionDiffOutput>(raw);
 }
 
 export async function runPreflightScan(originalText: string): Promise<{

@@ -6,10 +6,12 @@ import {
   CheckCircle2,
   Link2,
   Loader2,
+  MessageSquarePlus,
   PencilLine,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   BriefEditor,
@@ -18,11 +20,12 @@ import {
 } from "@/components/BriefEditor";
 import { GuardrailAuditDrawer } from "@/components/GuardrailAuditDrawer";
 import { GuardrailBar } from "@/components/GuardrailBar";
+import { RevisionDiffPanel } from "@/components/RevisionDiffPanel";
 import {
   SourceHighlighter,
   type HighlightTarget,
 } from "@/components/SourceHighlighter";
-import { SAMPLE_REQUESTS } from "@/lib/samples";
+import { GENERIC_SAMPLE_REPLY, SAMPLE_REQUESTS } from "@/lib/samples";
 import {
   MAX_INPUT_CHARS,
   type AnalyzeApiResponse,
@@ -32,6 +35,7 @@ import {
   type EditableQuestion,
   type PreflightScanOutput,
   type ReadinessOutput,
+  type RevisionSnapshot,
   type VagueTermMatch,
   type VerifiedRequirement,
   type WasmVerificationResult,
@@ -39,6 +43,7 @@ import {
 import {
   computeLiveReadiness,
   runPreflightScan,
+  runRevisionDiff,
   runWasmVerification,
   warmUpVerbaWasm,
 } from "@/lib/wasm-loader";
@@ -127,6 +132,16 @@ export function VerbaWorkspace() {
   const [questionNotice, setQuestionNotice] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>("brief");
   const [isComposerExpanded, setIsComposerExpanded] = useState(true);
+  const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
+  const [revisions, setRevisions] = useState<RevisionSnapshot[]>([]);
+  const [activeRevisionIndex, setActiveRevisionIndex] = useState(0);
+  const [isReplyComposerOpen, setIsReplyComposerOpen] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replyPreflight, setReplyPreflight] = useState<{
+    scan: PreflightScanOutput;
+    executionMs: number;
+  } | null>(null);
+  const [replyError, setReplyError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
@@ -135,6 +150,13 @@ export function VerbaWorkspace() {
     wasmResult && editableBrief && apiMeta && analyzedText
   );
   const unansweredQuestionCount = questions.filter((q) => !q.answered).length;
+  const activeRevision = revisions[activeRevisionIndex] ?? null;
+  const isViewingOlderRevision =
+    revisions.length >= 2 && activeRevisionIndex < revisions.length - 1;
+  const revisionLabel =
+    revisions.length >= 2 && activeRevision
+      ? `Rev ${activeRevision.roundNumber}`
+      : undefined;
 
   // Warm-load Rust/WASM module on mount without blocking first paint
   useEffect(() => {
@@ -168,6 +190,31 @@ export function VerbaWorkspace() {
     };
   }, [inputText]);
 
+  // Debounced instant local pre-flight scan on client reply textarea
+  useEffect(() => {
+    const trimmed = replyText.trim();
+    if (!isReplyComposerOpen || trimmed.length < 15) {
+      setReplyPreflight(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      runPreflightScan(replyText)
+        .then((res) => {
+          if (!cancelled) {
+            setReplyPreflight(res);
+          }
+        })
+        .catch(() => {});
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [replyText, isReplyComposerOpen]);
+
   useEffect(() => {
     if (!wasmResult || !editableBrief) return;
     let cancelled = false;
@@ -185,7 +232,7 @@ export function VerbaWorkspace() {
     };
   }, [wasmResult, editableBrief]);
 
-  const handleAnalyze = async (overrideText?: string) => {
+  const handleAnalyze = async (overrideText?: string, sampleId?: string) => {
     const raw = (overrideText ?? inputText).trim();
     if (raw.length < 5) {
       setErrorMsg("Please paste a client message of at least 5 characters.");
@@ -200,6 +247,10 @@ export function VerbaWorkspace() {
 
     if (overrideText !== undefined) {
       setInputText(overrideText);
+      setActiveSampleId(sampleId ?? null);
+    } else {
+      const matched = SAMPLE_REQUESTS.find((s) => s.text.trim() === raw);
+      setActiveSampleId(matched?.id ?? null);
     }
 
     abortControllerRef.current?.abort();
@@ -209,6 +260,7 @@ export function VerbaWorkspace() {
     setIsAnalyzing(true);
     setPipelineStage(1);
     setErrorMsg(null);
+    setReplyError(null);
     setActiveHighlight(null);
 
     const stageTimer = window.setTimeout(() => {
@@ -239,18 +291,49 @@ export function VerbaWorkspace() {
       const verified = await runWasmVerification(raw, payload.draft);
       if (controller.signal.aborted) return;
 
+      const initialBrief = toEditableBrief(payload.draft);
+      const initialQuestions = toEditableQuestions(
+        payload.draft.client_questions
+      );
+      const resolvedModel = payload.model_used ?? payload.model;
+
+      const rev1: RevisionSnapshot = {
+        id: `rev-1-${Date.now()}`,
+        roundNumber: 1,
+        label: "Round 1 · Initial Message",
+        canonicalText: raw,
+        sections: [
+          {
+            label: "Round 1 · Initial Message",
+            start: 0,
+            end: raw.length,
+          },
+        ],
+        mode: payload.mode,
+        model: resolvedModel,
+        fallback_reason: payload.fallback_reason,
+        wasmResult: verified,
+        brief: initialBrief,
+        questions: initialQuestions,
+        diffFromPrev: null,
+      };
+
+      setRevisions([rev1]);
+      setActiveRevisionIndex(0);
       setAnalyzedText(raw);
       setApiMeta({
         mode: payload.mode,
-        model: payload.model_used ?? payload.model,
+        model: resolvedModel,
         fallback_reason: payload.fallback_reason,
       });
       setWasmResult(verified);
       setLiveReadiness(verified.readiness);
-      setEditableBrief(toEditableBrief(payload.draft));
-      setQuestions(toEditableQuestions(payload.draft.client_questions));
+      setEditableBrief(initialBrief);
+      setQuestions(initialQuestions);
       setHasUserEdits(false);
       setConfirmDiscard(false);
+      setIsReplyComposerOpen(false);
+      setReplyText("");
       setReqFilter("All");
       setAddedVagueKeys([]);
       setQuestionNotice(null);
@@ -278,12 +361,187 @@ export function VerbaWorkspace() {
     }
   };
 
+  const handleAnalyzeReply = async () => {
+    const latestRev = revisions[revisions.length - 1];
+    if (!latestRev) return;
+
+    const trimmedReply = replyText.trim();
+    if (trimmedReply.length < 5) {
+      setReplyError("Please enter a client reply of at least 5 characters.");
+      return;
+    }
+
+    const separator = "\n\n";
+    const nextStart = latestRev.canonicalText.length + separator.length;
+    const nextCanonicalText = `${latestRev.canonicalText}${separator}${trimmedReply}`;
+
+    if (nextCanonicalText.length > MAX_INPUT_CHARS) {
+      setReplyError(
+        `Combined thread (${nextCanonicalText.length.toLocaleString()} chars) exceeds the ${MAX_INPUT_CHARS.toLocaleString()}-character limit. Shorten the reply or start a new message.`
+      );
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setIsAnalyzing(true);
+    setPipelineStage(1);
+    setReplyError(null);
+    setActiveHighlight(null);
+
+    const stageTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        setPipelineStage((prev) => (prev < 2 ? 2 : prev));
+      }
+    }, 550);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: nextCanonicalText }),
+        signal: controller.signal,
+      });
+
+      const payload = (await response.json()) as AnalyzeApiResponse & {
+        error?: string;
+      };
+      if (controller.signal.aborted) return;
+
+      if (!response.ok || payload.error) {
+        throw new Error(payload.error || "Failed to analyze client reply.");
+      }
+
+      setPipelineStage(2);
+      setPipelineStage(3);
+      const verified = await runWasmVerification(
+        nextCanonicalText,
+        payload.draft,
+        { text: trimmedReply, utf16Offset: nextStart }
+      );
+      if (controller.signal.aborted) return;
+
+      const diff = await runRevisionDiff({
+        prevVerification: latestRev.wasmResult.verification,
+        nextVerification: verified.verification,
+        prevReadiness: latestRev.wasmResult.readiness,
+        nextReadiness: verified.readiness,
+        prevConflicts: latestRev.wasmResult.contradictions,
+        nextConflicts: verified.contradictions,
+      });
+      if (controller.signal.aborted) return;
+
+      const nextRound = latestRev.roundNumber + 1;
+      const nextBrief = toEditableBrief(payload.draft);
+      const nextQuestions = toEditableQuestions(payload.draft.client_questions);
+      const resolvedModel = payload.model_used ?? payload.model;
+
+      const nextSnapshot: RevisionSnapshot = {
+        id: `rev-${nextRound}-${Date.now()}`,
+        roundNumber: nextRound,
+        label: `Round ${nextRound} · Client Reply`,
+        canonicalText: nextCanonicalText,
+        sections: [
+          ...latestRev.sections,
+          {
+            label: `Round ${nextRound} · Client Reply`,
+            start: nextStart,
+            end: nextCanonicalText.length,
+          },
+        ],
+        mode: payload.mode,
+        model: resolvedModel,
+        fallback_reason: payload.fallback_reason,
+        wasmResult: verified,
+        brief: nextBrief,
+        questions: nextQuestions,
+        diffFromPrev: diff,
+      };
+
+      const nextRevisions = [...revisions, nextSnapshot];
+      setRevisions(nextRevisions);
+      setActiveRevisionIndex(nextRevisions.length - 1);
+      setAnalyzedText(nextCanonicalText);
+      setApiMeta({
+        mode: payload.mode,
+        model: resolvedModel,
+        fallback_reason: payload.fallback_reason,
+      });
+      setWasmResult(verified);
+      setLiveReadiness(verified.readiness);
+      setEditableBrief(nextBrief);
+      setQuestions(nextQuestions);
+      setHasUserEdits(false);
+      setConfirmDiscard(false);
+      setIsReplyComposerOpen(false);
+      setReplyText("");
+      setReplyPreflight(null);
+      setReqFilter("All");
+      setAddedVagueKeys([]);
+      setQuestionNotice(null);
+      setIsAuditDrawerOpen(false);
+      setHoveredSpan(null);
+      setMobileTab("brief");
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
+      setReplyError(
+        err instanceof Error
+          ? err.message
+          : "Unexpected error analyzing client reply."
+      );
+    } finally {
+      window.clearTimeout(stageTimer);
+      if (abortControllerRef.current === controller) {
+        setIsAnalyzing(false);
+      }
+    }
+  };
+
+  const handleSelectRevision = (idx: number) => {
+    const target = revisions[idx];
+    if (!target) return;
+    setActiveRevisionIndex(idx);
+    setAnalyzedText(target.canonicalText);
+    setApiMeta({
+      mode: target.mode,
+      model: target.model,
+      fallback_reason: target.fallback_reason,
+    });
+    setWasmResult(target.wasmResult);
+    setLiveReadiness(target.wasmResult.readiness);
+    setEditableBrief(target.brief);
+    setQuestions(target.questions);
+    setActiveHighlight(null);
+    setHoveredSpan(null);
+    setReqFilter("All");
+  };
+
+  const handleLoadSampleReply = () => {
+    const matched = SAMPLE_REQUESTS.find((s) => s.id === activeSampleId);
+    setReplyText(matched?.sampleReply ?? GENERIC_SAMPLE_REPLY);
+    setReplyError(null);
+  };
+
   const handleClear = () => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsAnalyzing(false);
     setInputText("");
     setAnalyzedText("");
+    setActiveSampleId(null);
+    setRevisions([]);
+    setActiveRevisionIndex(0);
+    setIsReplyComposerOpen(false);
+    setReplyText("");
+    setReplyPreflight(null);
+    setReplyError(null);
     setApiMeta(null);
     setWasmResult(null);
     setLiveReadiness(null);
@@ -437,7 +695,19 @@ export function VerbaWorkspace() {
             </div>
 
             {hasResult && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReplyComposerOpen((o) => !o)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    isReplyComposerOpen
+                      ? "border-[#5B1A24] bg-[#5B1A24] text-[#FFFDF9]"
+                      : "border-[#5B1A24]/40 bg-[#F7EAEC] text-[#5B1A24] hover:border-[#5B1A24] hover:bg-[#5B1A24] hover:text-[#FFFDF9]"
+                  }`}
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  + Client Reply
+                </button>
                 {confirmDiscard ? (
                   <div className="verba-fade-in flex items-center gap-2 rounded-lg border border-[#B95B66]/45 bg-[#F9E6E8] px-3 py-1.5 text-xs">
                     <span className="font-semibold text-[#7E1D2A]">
@@ -601,7 +871,7 @@ export function VerbaWorkspace() {
                     key={sample.id}
                     type="button"
                     disabled={isAnalyzing}
-                    onClick={() => handleAnalyze(sample.text)}
+                    onClick={() => handleAnalyze(sample.text, sample.id)}
                     title={sample.summary}
                     className="cursor-pointer rounded-full border border-[#DFD3C0] bg-[#EFE7DA] px-3 py-1 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC] disabled:opacity-50"
                   >
@@ -739,11 +1009,201 @@ export function VerbaWorkspace() {
         {hasResult && wasmResult && editableBrief && apiMeta && (
           <>
             <span className="sr-only" aria-live="polite">
-              Analysis complete. {wasmResult.verification.summary.verified_quote_count} of{" "}
+              Analysis complete.{" "}
+              {activeRevision?.diffFromPrev
+                ? `Revision ${activeRevision.roundNumber}: readiness ${activeRevision.diffFromPrev.readiness_before}% to ${activeRevision.diffFromPrev.readiness_after}% (${activeRevision.diffFromPrev.readiness_delta >= 0 ? "+" : ""}${activeRevision.diffFromPrev.readiness_delta} pts). `
+                : ""}
+              {wasmResult.verification.summary.verified_quote_count} of{" "}
               {wasmResult.verification.summary.total_requirements} quotes verified,{" "}
               {wasmResult.vagueScan.count} vague terms,{" "}
               {wasmResult.contradictions.count} internal contradictions.
             </span>
+
+            {/* Toggleable Client Reply Composer (closed by default) */}
+            {isReplyComposerOpen && (
+              <section
+                aria-label="Add Client Reply"
+                className="verba-fade-in rounded-xl border border-[#5B1A24]/35 bg-[#FFFDF9] p-4 shadow-xs"
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MessageSquarePlus className="h-4 w-4 text-[#5B1A24]" />
+                    <h2 className="font-editorial text-base font-semibold text-[#3E1018]">
+                      Add Client Reply (Round{" "}
+                      {(revisions[revisions.length - 1]?.roundNumber ?? 1) + 1})
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleLoadSampleReply}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DFD3C0] bg-[#EFE7DA] px-3 py-1 text-xs font-medium text-[#3E1018] transition hover:border-[#5B1A24] hover:bg-[#F7EAEC]"
+                    >
+                      <Sparkles className="h-3 w-3 text-[#5B1A24]" />
+                      Load Sample Reply
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsReplyComposerOpen(false)}
+                      className="cursor-pointer text-xs font-medium text-[#62564E] underline underline-offset-2 hover:text-[#3E1018]"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={replyText}
+                  onChange={(e) => {
+                    setReplyText(e.target.value);
+                    if (replyError) setReplyError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      (e.ctrlKey || e.metaKey) &&
+                      e.key === "Enter" &&
+                      !isAnalyzing
+                    ) {
+                      e.preventDefault();
+                      handleAnalyzeReply();
+                    }
+                  }}
+                  placeholder="Paste the client's follow-up answers or scope changes..."
+                  className="w-full rounded-lg border border-[#DFD3C0] bg-[#F6F1E9]/50 p-3 text-sm leading-relaxed text-[#1F1B18] placeholder:text-[#8D7D70] focus:border-[#5B1A24] focus:bg-[#FFFDF9] focus:outline-none"
+                />
+
+                {(() => {
+                  const baseLen =
+                    revisions[revisions.length - 1]?.canonicalText.length ?? 0;
+                  const remaining = Math.max(
+                    0,
+                    MAX_INPUT_CHARS - baseLen - 2 - replyText.trim().length
+                  );
+                  const overLimit =
+                    baseLen + 2 + replyText.trim().length > MAX_INPUT_CHARS;
+                  return (
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#62564E]">
+                      <span>Tip: Ctrl/Cmd + Enter to analyze revision</span>
+                      <span
+                        className={`font-mono-telemetry ${
+                          overLimit ? "font-semibold text-[#7E1D2A]" : ""
+                        }`}
+                      >
+                        {overLimit
+                          ? "Exceeds 12,000-char thread limit"
+                          : `${remaining.toLocaleString()} chars remaining in thread`}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                {replyPreflight && (
+                  <div
+                    aria-live="polite"
+                    className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-[#E7DEC9] bg-[#F6F1E9]/70 px-3 py-1.5 text-[11px] text-[#4B413B]"
+                  >
+                    <span className="font-semibold text-[#5B1A24]">
+                      Reply pre-scan
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {replyPreflight.scan.vague_count} vague{" "}
+                      {replyPreflight.scan.vague_count === 1
+                        ? "phrase"
+                        : "phrases"}
+                    </span>
+                    {replyPreflight.scan.contradiction_count > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-medium text-[#7E1D2A]">
+                          {replyPreflight.scan.contradiction_count} conflict
+                        </span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono-telemetry text-[#62564E]">
+                      {replyPreflight.executionMs.toFixed(2)} ms
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={handleAnalyzeReply}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#5B1A24] px-4 py-2 text-xs font-semibold text-[#FFFDF9] shadow-xs transition hover:bg-[#3E1018] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Comparing Revision...
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        Analyze &amp; Compare Revision
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {isAnalyzing && (
+                  <div
+                    aria-live="polite"
+                    className="verba-fade-in mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#DFD3C0] bg-[#EFE7DA]/70 px-3 py-2 text-xs"
+                  >
+                    {(
+                      [
+                        { step: 1, label: "1. Extracting structured draft" },
+                        { step: 2, label: "2. Validating JSON schema" },
+                        {
+                          step: 3,
+                          label:
+                            "3. Auditing quotes, numbers & diff in Rust/WASM",
+                        },
+                      ] as const
+                    ).map(({ step, label }, idx) => {
+                      const active = pipelineStage === step;
+                      const done = pipelineStage > step;
+                      return (
+                        <div key={step} className="flex items-center gap-2">
+                          {idx > 0 && (
+                            <span className="text-[#8D7D70]" aria-hidden="true">
+                              →
+                            </span>
+                          )}
+                          <span
+                            className={
+                              active
+                                ? "font-semibold text-[#5B1A24]"
+                                : done
+                                ? "font-medium text-[#184B2E]"
+                                : "text-[#62564E]"
+                            }
+                          >
+                            {label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {replyError && (
+                  <div
+                    role="alert"
+                    className="mt-3 flex items-center gap-2 rounded-lg border border-[#B95B66]/40 bg-[#F9E6E8] px-3 py-2 text-xs text-[#7E1D2A]"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{replyError}</span>
+                  </div>
+                )}
+              </section>
+            )}
+
             <GuardrailBar
               mode={apiMeta.mode}
               model={apiMeta.model}
@@ -751,6 +1211,15 @@ export function VerbaWorkspace() {
               wasmResult={wasmResult}
               readiness={liveReadiness ?? wasmResult.readiness}
               onOpenAuditDrawer={() => setIsAuditDrawerOpen(true)}
+            />
+
+            <RevisionDiffPanel
+              revisions={revisions}
+              activeIndex={activeRevisionIndex}
+              onSelectRevision={handleSelectRevision}
+              onHighlightQuote={(span, label) =>
+                focusSpanInSource({ span, kind: "confirmed", label })
+              }
             />
 
             {questionNotice && (
@@ -826,6 +1295,7 @@ export function VerbaWorkspace() {
               >
                 <SourceHighlighter
                   originalText={analyzedText}
+                  sections={activeRevision?.sections}
                   requirements={wasmResult.verification.requirements}
                   vagueTerms={wasmResult.vagueScan.terms}
                   contradictions={wasmResult.contradictions.contradictions}
@@ -1112,7 +1582,10 @@ export function VerbaWorkspace() {
                     questions={questions}
                     readiness={liveReadiness ?? wasmResult.readiness}
                     verificationSummary={wasmResult.verification.summary}
+                    revisionLabel={revisionLabel}
+                    readOnly={isViewingOlderRevision}
                     onChange={(nextBrief) => {
+                      if (isViewingOlderRevision) return;
                       setEditableBrief(nextBrief);
                       setHasUserEdits(true);
                     }}
@@ -1130,7 +1603,10 @@ export function VerbaWorkspace() {
                     brief={editableBrief}
                     readiness={liveReadiness ?? wasmResult.readiness}
                     verificationSummary={wasmResult.verification.summary}
+                    revisionLabel={revisionLabel}
+                    readOnly={isViewingOlderRevision}
                     onChange={(nextQuestions) => {
+                      if (isViewingOlderRevision) return;
                       setQuestions(nextQuestions);
                       setHasUserEdits(true);
                     }}
@@ -1158,6 +1634,7 @@ export function VerbaWorkspace() {
           questions={questions}
           readiness={liveReadiness ?? wasmResult.readiness}
           verificationSummary={wasmResult.verification.summary}
+          revisionLabel={revisionLabel}
         />
       )}
     </div>

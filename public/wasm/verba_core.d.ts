@@ -3,6 +3,8 @@
 
 export function compute_readiness(verified_json: string, brief_json: string): string;
 
+export function diff_revisions(prev_verified_json: string, next_verified_json: string, prev_readiness_json: string, next_readiness_json: string, prev_conflicts_json: string, next_conflicts_json: string): string;
+
 export function preflight_scan(original_text: string): string;
 
 export function scan_contradictions(original_text: string): string;
@@ -16,6 +18,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly compute_readiness: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly diff_revisions: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number];
     readonly preflight_scan: (a: number, b: number) => [number, number];
     readonly scan_contradictions: (a: number, b: number) => [number, number];
     readonly scan_vague_terms: (a: number, b: number) => [number, number];

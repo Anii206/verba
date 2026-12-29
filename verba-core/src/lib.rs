@@ -78,7 +78,7 @@ pub struct VagueScanOutput {
     pub count: usize,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ContradictionMatch {
     pub category: String,
     pub quote_a: String,
@@ -145,7 +145,7 @@ struct BriefInput {
     pub acceptance_criteria: String,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ReadinessOutput {
     pub score: u8,
     pub confirmed: usize,
@@ -1717,6 +1717,348 @@ pub fn preflight_scan(original_text: &str) -> String {
         .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum DiffVerifiedInput {
+    Wrapped {
+        requirements: Vec<DiffRequirementInput>,
+    },
+    List(Vec<DiffRequirementInput>),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct DiffRequirementInput {
+    pub title: String,
+    #[serde(default)]
+    pub category: String,
+    pub status: RequirementStatus,
+    #[serde(default)]
+    pub quote: String,
+    #[serde(default)]
+    pub quote_verified: bool,
+    #[serde(default)]
+    pub span: Option<[usize; 2]>,
+    #[serde(default)]
+    pub downgraded_by_guardrail: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum DiffConflictsInput {
+    Wrapped {
+        contradictions: Vec<ContradictionMatch>,
+    },
+    List(Vec<ContradictionMatch>),
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct UpgradedItem {
+    pub title: String,
+    pub from_status: RequirementStatus,
+    pub to_status: RequirementStatus,
+    pub kind: String,
+    pub match_score: f64,
+    pub quote: String,
+    pub span: Option<[usize; 2]>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ScopeAdditionItem {
+    pub title: String,
+    pub category: String,
+    pub status: RequirementStatus,
+    pub quote: String,
+    pub span: Option<[usize; 2]>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct RemovedRequirementItem {
+    pub title: String,
+    pub category: String,
+    pub status: RequirementStatus,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct RevisionDiffOutput {
+    pub readiness_before: u8,
+    pub readiness_after: u8,
+    pub readiness_delta: i32,
+    pub confirmed_before: usize,
+    pub confirmed_after: usize,
+    pub downgraded_after: usize,
+    pub tbc_before: usize,
+    pub tbc_after: usize,
+    pub tbc_delta: i32,
+    pub newly_confirmed: Vec<UpgradedItem>,
+    pub upgraded_items: Vec<UpgradedItem>,
+    pub scope_additions: Vec<ScopeAdditionItem>,
+    pub removed_or_deferred: Vec<RemovedRequirementItem>,
+    pub resolved_conflicts: Vec<ContradictionMatch>,
+    pub new_conflicts: Vec<ContradictionMatch>,
+}
+
+fn normalize_title_key(title: &str) -> String {
+    title
+        .chars()
+        .map(canonicalize_char)
+        .collect::<String>()
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn title_similarity(a: &DiffRequirementInput, b: &DiffRequirementInput) -> f64 {
+    let key_a = normalize_title_key(&a.title);
+    let key_b = normalize_title_key(&b.title);
+    if !key_a.is_empty() && key_a == key_b {
+        return 1.0;
+    }
+
+    let toks_a = extract_meaningful_tokens(&a.title);
+    let toks_b = extract_meaningful_tokens(&b.title);
+    if toks_a.is_empty() || toks_b.is_empty() {
+        return 0.0;
+    }
+
+    let matched = toks_a
+        .iter()
+        .filter(|ta| toks_b.iter().any(|tb| tokens_match(ta, tb)))
+        .count();
+
+    if matched == 0 {
+        return 0.0;
+    }
+
+    let dice = (2.0 * matched as f64) / (toks_a.len() + toks_b.len()) as f64;
+    let same_category = !a.category.trim().is_empty()
+        && a.category.trim().eq_ignore_ascii_case(b.category.trim());
+    let boosted = if same_category { dice + 0.1 } else { dice };
+    (boosted.min(1.0) * 100.0).round() / 100.0
+}
+
+fn conflicts_match(a: &ContradictionMatch, b: &ContradictionMatch) -> bool {
+    if !a.category.eq_ignore_ascii_case(&b.category) {
+        return false;
+    }
+    let qa = normalize_title_key(&a.quote_a);
+    let qb = normalize_title_key(&a.quote_b);
+    let qa2 = normalize_title_key(&b.quote_a);
+    let qb2 = normalize_title_key(&b.quote_b);
+    qa == qa2 || qb == qb2 || (qa == qb2 && qb == qa2)
+}
+
+pub fn diff_revisions_internal(
+    prev_verified_json: &str,
+    next_verified_json: &str,
+    prev_readiness_json: &str,
+    next_readiness_json: &str,
+    prev_conflicts_json: &str,
+    next_conflicts_json: &str,
+) -> Result<RevisionDiffOutput, String> {
+    let prev_parsed: DiffVerifiedInput = serde_json::from_str(prev_verified_json)
+        .map_err(|e| format!("Invalid prev_verified_json: {e}"))?;
+    let next_parsed: DiffVerifiedInput = serde_json::from_str(next_verified_json)
+        .map_err(|e| format!("Invalid next_verified_json: {e}"))?;
+    let prev_readiness: ReadinessOutput = serde_json::from_str(prev_readiness_json)
+        .map_err(|e| format!("Invalid prev_readiness_json: {e}"))?;
+    let next_readiness: ReadinessOutput = serde_json::from_str(next_readiness_json)
+        .map_err(|e| format!("Invalid next_readiness_json: {e}"))?;
+    let prev_conflicts_parsed: DiffConflictsInput = serde_json::from_str(prev_conflicts_json)
+        .map_err(|e| format!("Invalid prev_conflicts_json: {e}"))?;
+    let next_conflicts_parsed: DiffConflictsInput = serde_json::from_str(next_conflicts_json)
+        .map_err(|e| format!("Invalid next_conflicts_json: {e}"))?;
+
+    let prev_reqs = match prev_parsed {
+        DiffVerifiedInput::Wrapped { requirements } => requirements,
+        DiffVerifiedInput::List(requirements) => requirements,
+    };
+    let next_reqs = match next_parsed {
+        DiffVerifiedInput::Wrapped { requirements } => requirements,
+        DiffVerifiedInput::List(requirements) => requirements,
+    };
+    let prev_conflicts = match prev_conflicts_parsed {
+        DiffConflictsInput::Wrapped { contradictions } => contradictions,
+        DiffConflictsInput::List(contradictions) => contradictions,
+    };
+    let next_conflicts = match next_conflicts_parsed {
+        DiffConflictsInput::Wrapped { contradictions } => contradictions,
+        DiffConflictsInput::List(contradictions) => contradictions,
+    };
+
+    // 1-to-1 greedy matching across revisions
+    let mut candidates: Vec<(usize, usize, f64)> = Vec::new();
+    for (pi, p) in prev_reqs.iter().enumerate() {
+        for (ni, n) in next_reqs.iter().enumerate() {
+            let score = title_similarity(p, n);
+            if score >= 0.55 {
+                candidates.push((pi, ni, score));
+            }
+        }
+    }
+    candidates.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+
+    let mut matched_prev = vec![false; prev_reqs.len()];
+    let mut matched_next = vec![false; next_reqs.len()];
+    let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
+
+    for (pi, ni, score) in candidates {
+        if !matched_prev[pi] && !matched_next[ni] {
+            matched_prev[pi] = true;
+            matched_next[ni] = true;
+            pairs.push((pi, ni, score));
+        }
+    }
+
+    let mut newly_confirmed = Vec::new();
+    let mut upgraded_items = Vec::new();
+
+    for (pi, ni, score) in pairs {
+        let prev = &prev_reqs[pi];
+        let next = &next_reqs[ni];
+
+        match (&prev.status, &next.status) {
+            (RequirementStatus::Unclear | RequirementStatus::Missing, RequirementStatus::Confirmed) => {
+                let item = UpgradedItem {
+                    title: next.title.clone(),
+                    from_status: prev.status.clone(),
+                    to_status: RequirementStatus::Confirmed,
+                    kind: "newly_confirmed".to_string(),
+                    match_score: score,
+                    quote: next.quote.clone(),
+                    span: next.span,
+                };
+                newly_confirmed.push(item.clone());
+                upgraded_items.push(item);
+            }
+            (RequirementStatus::Missing, RequirementStatus::Unclear) => {
+                upgraded_items.push(UpgradedItem {
+                    title: next.title.clone(),
+                    from_status: RequirementStatus::Missing,
+                    to_status: RequirementStatus::Unclear,
+                    kind: "clarified".to_string(),
+                    match_score: score,
+                    quote: next.quote.clone(),
+                    span: next.span,
+                });
+            }
+            (RequirementStatus::Confirmed, RequirementStatus::Unclear | RequirementStatus::Missing) => {
+                upgraded_items.push(UpgradedItem {
+                    title: next.title.clone(),
+                    from_status: RequirementStatus::Confirmed,
+                    to_status: next.status.clone(),
+                    kind: "regressed".to_string(),
+                    match_score: score,
+                    quote: next.quote.clone(),
+                    span: next.span,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    let mut scope_additions = Vec::new();
+    for (ni, next) in next_reqs.iter().enumerate() {
+        if !matched_next[ni] {
+            scope_additions.push(ScopeAdditionItem {
+                title: next.title.clone(),
+                category: next.category.clone(),
+                status: next.status.clone(),
+                quote: next.quote.clone(),
+                span: next.span,
+            });
+            if next.status == RequirementStatus::Confirmed && next.quote_verified {
+                let item = UpgradedItem {
+                    title: next.title.clone(),
+                    from_status: RequirementStatus::Missing,
+                    to_status: RequirementStatus::Confirmed,
+                    kind: "newly_confirmed".to_string(),
+                    match_score: 1.0,
+                    quote: next.quote.clone(),
+                    span: next.span,
+                };
+                newly_confirmed.push(item.clone());
+                upgraded_items.push(item);
+            }
+        }
+    }
+
+    let mut removed_or_deferred = Vec::new();
+    for (pi, prev) in prev_reqs.iter().enumerate() {
+        if !matched_prev[pi] {
+            removed_or_deferred.push(RemovedRequirementItem {
+                title: prev.title.clone(),
+                category: prev.category.clone(),
+                status: prev.status.clone(),
+            });
+        }
+    }
+
+    let resolved_conflicts: Vec<ContradictionMatch> = prev_conflicts
+        .iter()
+        .filter(|pc| !next_conflicts.iter().any(|nc| conflicts_match(pc, nc)))
+        .cloned()
+        .collect();
+
+    let new_conflicts: Vec<ContradictionMatch> = next_conflicts
+        .iter()
+        .filter(|nc| !prev_conflicts.iter().any(|pc| conflicts_match(pc, nc)))
+        .cloned()
+        .collect();
+
+    let confirmed_before = prev_reqs
+        .iter()
+        .filter(|r| r.status == RequirementStatus::Confirmed)
+        .count();
+    let confirmed_after = next_reqs
+        .iter()
+        .filter(|r| r.status == RequirementStatus::Confirmed)
+        .count();
+    let downgraded_after = next_reqs.iter().filter(|r| r.downgraded_by_guardrail).count();
+
+    Ok(RevisionDiffOutput {
+        readiness_before: prev_readiness.score,
+        readiness_after: next_readiness.score,
+        readiness_delta: next_readiness.score as i32 - prev_readiness.score as i32,
+        confirmed_before,
+        confirmed_after,
+        downgraded_after,
+        tbc_before: prev_readiness.tbc_fields,
+        tbc_after: next_readiness.tbc_fields,
+        tbc_delta: next_readiness.tbc_fields as i32 - prev_readiness.tbc_fields as i32,
+        newly_confirmed,
+        upgraded_items,
+        scope_additions,
+        removed_or_deferred,
+        resolved_conflicts,
+        new_conflicts,
+    })
+}
+
+#[wasm_bindgen]
+pub fn diff_revisions(
+    prev_verified_json: &str,
+    next_verified_json: &str,
+    prev_readiness_json: &str,
+    next_readiness_json: &str,
+    prev_conflicts_json: &str,
+    next_conflicts_json: &str,
+) -> String {
+    match diff_revisions_internal(
+        prev_verified_json,
+        next_verified_json,
+        prev_readiness_json,
+        next_readiness_json,
+        prev_conflicts_json,
+        next_conflicts_json,
+    ) {
+        Ok(out) => serde_json::to_string(&out)
+            .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e)),
+        Err(err) => serde_json::json!({ "error": err }).to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2291,5 +2633,154 @@ mod tests {
         assert_eq!(short.vague_count, 0);
         assert_eq!(short.contradiction_count, 0);
         assert_eq!(short.word_count, 1);
+    }
+
+    fn mk_readiness(score: u8, tbc_fields: usize) -> String {
+        serde_json::json!({
+            "score": score,
+            "confirmed": 1,
+            "unclear": 1,
+            "missing": 1,
+            "downgraded": 0,
+            "tbc_fields": tbc_fields,
+            "blocking_unknowns": tbc_fields + 1
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn diff_revisions_readiness_jump_and_newly_confirmed() {
+        let prev_reqs = serde_json::json!({
+            "requirements": [
+                { "title": "Booking & scheduling flow", "category": "Core Features", "status": "Unclear", "quote": "booking portal", "quote_verified": true },
+                { "title": "Concrete launch timeline & milestones", "category": "Timeline", "status": "Missing", "quote": "", "quote_verified": false }
+            ]
+        })
+        .to_string();
+        let next_reqs = serde_json::json!({
+            "requirements": [
+                { "title": "Online class booking flow", "category": "Core Features", "status": "Confirmed", "quote": "online class booking calendar", "quote_verified": true },
+                { "title": "Concrete launch timeline & milestones", "category": "Timeline", "status": "Confirmed", "quote": "25 Jan 2027", "quote_verified": true }
+            ]
+        })
+        .to_string();
+
+        let diff = diff_revisions_internal(
+            &prev_reqs,
+            &next_reqs,
+            &mk_readiness(42, 4),
+            &mk_readiness(86, 1),
+            "[]",
+            "[]",
+        )
+        .unwrap();
+
+        assert_eq!(diff.readiness_before, 42);
+        assert_eq!(diff.readiness_after, 86);
+        assert_eq!(diff.readiness_delta, 44);
+        assert_eq!(diff.tbc_delta, -3);
+        assert_eq!(diff.confirmed_before, 0);
+        assert_eq!(diff.confirmed_after, 2);
+        assert_eq!(diff.newly_confirmed.len(), 2);
+        assert_eq!(diff.upgraded_items.len(), 2);
+        assert!(diff.scope_additions.is_empty());
+    }
+
+    #[test]
+    fn diff_revisions_resolved_timeline_contradiction() {
+        let sample4 = "[12/29, 7:17 PM] Rohan (Client): Ideally need it live next Friday, though honestly flexible on launch date.";
+        let reply = "[12/30, 10:12 AM] Rohan (Client): Launch date is locked for 25 Jan 2027.";
+        let prev_conflicts = scan_contradictions(sample4);
+        let next_conflicts = scan_contradictions(reply);
+
+        let diff = diff_revisions_internal(
+            "[]",
+            "[]",
+            &mk_readiness(40, 4),
+            &mk_readiness(72, 2),
+            &prev_conflicts,
+            &next_conflicts,
+        )
+        .unwrap();
+
+        assert_eq!(diff.resolved_conflicts.len(), 1);
+        assert_eq!(diff.resolved_conflicts[0].category, "timeline");
+        assert!(diff.new_conflicts.is_empty());
+    }
+
+    #[test]
+    fn diff_revisions_regression_confirmed_to_missing() {
+        let prev_reqs = serde_json::json!([
+            { "title": "Razorpay checkout", "category": "Payments", "status": "Confirmed", "quote": "Razorpay checkout", "quote_verified": true }
+        ])
+        .to_string();
+        let next_reqs = serde_json::json!([
+            { "title": "Razorpay checkout", "category": "Payments", "status": "Missing", "quote": "", "quote_verified": false, "downgraded_by_guardrail": true }
+        ])
+        .to_string();
+
+        let diff = diff_revisions_internal(
+            &prev_reqs,
+            &next_reqs,
+            &mk_readiness(70, 2),
+            &mk_readiness(45, 3),
+            "[]",
+            "[]",
+        )
+        .unwrap();
+
+        assert_eq!(diff.upgraded_items.len(), 1);
+        assert_eq!(diff.upgraded_items[0].kind, "regressed");
+        assert_eq!(diff.upgraded_items[0].from_status, RequirementStatus::Confirmed);
+        assert_eq!(diff.upgraded_items[0].to_status, RequirementStatus::Missing);
+        assert_eq!(diff.downgraded_after, 1);
+    }
+
+    #[test]
+    fn diff_revisions_scope_addition_detection() {
+        let prev_reqs = serde_json::json!([
+            { "title": "Razorpay checkout", "category": "Payments", "status": "Confirmed", "quote": "Razorpay checkout", "quote_verified": true }
+        ])
+        .to_string();
+        let next_reqs = serde_json::json!([
+            { "title": "Razorpay checkout", "category": "Payments", "status": "Confirmed", "quote": "Razorpay checkout", "quote_verified": true },
+            { "title": "UPI payment link", "category": "Payments", "status": "Confirmed", "quote": "simple UPI payment link", "quote_verified": true }
+        ])
+        .to_string();
+
+        let diff = diff_revisions_internal(
+            &prev_reqs,
+            &next_reqs,
+            &mk_readiness(60, 2),
+            &mk_readiness(75, 1),
+            "[]",
+            "[]",
+        )
+        .unwrap();
+
+        assert_eq!(diff.scope_additions.len(), 1);
+        assert_eq!(diff.scope_additions[0].title, "UPI payment link");
+        assert_eq!(diff.newly_confirmed.len(), 1);
+        assert_eq!(diff.newly_confirmed[0].title, "UPI payment link");
+    }
+
+    #[test]
+    fn diff_revisions_identical_revisions_zero_deltas() {
+        let reqs = serde_json::json!([
+            { "title": "Booking portal", "category": "Web Platform", "status": "Confirmed", "quote": "booking portal", "quote_verified": true }
+        ])
+        .to_string();
+        let readiness = mk_readiness(65, 2);
+
+        let diff = diff_revisions_internal(&reqs, &reqs, &readiness, &readiness, "[]", "[]").unwrap();
+
+        assert_eq!(diff.readiness_delta, 0);
+        assert_eq!(diff.tbc_delta, 0);
+        assert!(diff.newly_confirmed.is_empty());
+        assert!(diff.upgraded_items.is_empty());
+        assert!(diff.scope_additions.is_empty());
+        assert!(diff.removed_or_deferred.is_empty());
+        assert!(diff.resolved_conflicts.is_empty());
+        assert!(diff.new_conflicts.is_empty());
     }
 }

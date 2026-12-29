@@ -33,7 +33,8 @@ Extract ONLY what is explicitly stated in the client message. Never invent featu
 Rules:
 1. Every Confirmed or Unclear item MUST carry an exact verbatim substring "quote" from the message.
 2. Any brief field not explicitly stated MUST be strictly "To be confirmed" ("ASAP"/"soon" is NOT a timeline).
-3. Order client_questions High -> Medium -> Low.`;
+3. Order client_questions High -> Medium -> Low.
+4. If <client_message> contains multiple rounds or a follow-up Client Reply, treat later replies as authoritative clarifications that override earlier vague or contradicted wording, while still quoting verbatim and never inventing figures.`;
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
