@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -122,13 +122,21 @@ export function BriefEditor({
     null
   );
   const [copiedSeal, setCopiedSeal] = useState(false);
+  const previewToggleRef = useRef<HTMLButtonElement | null>(null);
+  const previewPanelRef = useRef<HTMLDivElement | null>(null);
 
-  // Close export preview on Escape
+  // Close export preview on Escape and restore focus if focus was inside preview
   useEffect(() => {
     if (!isPreviewOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        const focusInside =
+          document.activeElement instanceof Node &&
+          previewPanelRef.current?.contains(document.activeElement);
         setIsPreviewOpen(false);
+        if (focusInside) {
+          window.requestAnimationFrame(() => previewToggleRef.current?.focus());
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -301,6 +309,7 @@ export function BriefEditor({
             )}
 
             <button
+              ref={previewToggleRef}
               type="button"
               onClick={() => setIsPreviewOpen((prev) => !prev)}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
@@ -371,7 +380,10 @@ export function BriefEditor({
 
       {/* Collapsible Export Preview Panel */}
       {isPreviewOpen && (
-        <div className="verba-fade-in border-b border-[#DFD3C0] bg-[#F6F1E9] p-4">
+        <div
+          ref={previewPanelRef}
+          className="verba-fade-in border-b border-[#DFD3C0] bg-[#F6F1E9] p-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(["whatsapp", "email", "markdown"] as const).map((channel) => (
@@ -926,7 +938,7 @@ export function PrintBriefSheet({
         <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#3E1018]">
           Original Client Request
         </h2>
-        <blockquote className="border-l-2 border-[#5B1A24] pl-3 text-xs leading-relaxed text-[#222222] whitespace-pre-wrap">
+        <blockquote className="border-l-2 border-[#5B1A24] pl-3 text-xs leading-relaxed text-[#222222] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
           {originalText}
         </blockquote>
       </section>
@@ -945,7 +957,7 @@ export function PrintBriefSheet({
                   <th className="w-44 py-2 pr-3 text-left font-semibold align-top text-[#222222]">
                     {field.label}
                   </th>
-                  <td className="py-2 align-top">
+                  <td className="py-2 align-top break-words [overflow-wrap:anywhere]">
                     {unconfirmed ? (
                       <span className="inline-block rounded border border-[#8A4B08] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#8A4B08]">
                         To be confirmed
@@ -995,7 +1007,9 @@ export function PrintBriefSheet({
         <footer className="print-avoid-break mt-6 border-t border-[#CCCCCC] pt-3 text-[10px] text-[#444444]">
           <div className="font-semibold text-[#3E1018]">
             Integrity Seal: {sealInfo.sealCode} · Status:{" "}
-            {sealInfo.status === "tampered" ? "TAMPERED" : "VERIFIED"}
+            {sealInfo.status === "tampered"
+              ? "TAMPERED — SEAL MISMATCH"
+              : "VERIFIED"}
           </div>
           <div className="mt-0.5 font-mono-telemetry break-all">
             SHA-256: {sealInfo.computedSha256}

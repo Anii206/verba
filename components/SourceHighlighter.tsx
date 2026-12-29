@@ -191,6 +191,7 @@ export function SourceHighlighter({
   const cardRef = useRef<HTMLElement | null>(null);
   const activeMarkRef = useRef<HTMLElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const popoverTriggerRef = useRef<HTMLElement | null>(null);
   const [popover, setPopover] = useState<PopoverState | null>(null);
 
   const segments = useMemo(
@@ -230,7 +231,14 @@ export function SourceHighlighter({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        const focusInside =
+          document.activeElement instanceof Node &&
+          popoverRef.current?.contains(document.activeElement);
         setPopover(null);
+        if (focusInside && popoverTriggerRef.current?.isConnected) {
+          const trigger = popoverTriggerRef.current;
+          window.requestAnimationFrame(() => trigger.focus());
+        }
       }
     };
 
@@ -292,9 +300,9 @@ export function SourceHighlighter({
           </h2>
         </div>
         {activeHighlight ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5B1A24]/30 bg-[#F7EAEC] px-2.5 py-0.5 text-xs font-medium text-[#5B1A24]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5B1A24]/30 bg-[#F7EAEC] px-2.5 py-0.5 font-mono-telemetry text-xs font-medium text-[#5B1A24]">
             <Quote className="h-3 w-3" />
-            Focused [{activeHighlight.span[0]}..{activeHighlight.span[1]}]
+            Focused [{activeHighlight.span[0]}:{activeHighlight.span[1]}]
           </span>
         ) : (
           <span className="text-xs text-[#62564E]">
@@ -380,6 +388,7 @@ export function SourceHighlighter({
                 }}
                 onClick={(e) => {
                   if (hasVague && seg.vagueTerm) {
+                    popoverTriggerRef.current = e.currentTarget;
                     onSelectVagueTerm(seg.vagueTerm);
                     openPopoverForTerm(
                       seg.vagueTerm,
@@ -394,6 +403,7 @@ export function SourceHighlighter({
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     if (hasVague && seg.vagueTerm) {
+                      popoverTriggerRef.current = e.currentTarget;
                       onSelectVagueTerm(seg.vagueTerm);
                       openPopoverForTerm(
                         seg.vagueTerm,
