@@ -9,16 +9,32 @@
 
 ---
 
+## Overview & Zero-Server Architecture
+
+Verba treats every LLM completion as **untrusted draft data** and keeps sensitive client tokens out of external LLM calls. All PII redaction, quote verification, conflict scanning, revision diffing, and SHA-256 sealing execute deterministically **client-side in compiled Rust/WebAssembly (`verba-core/`)** with zero database or server storage:
+
+```mermaid
+flowchart LR
+  A["Raw Client Message"] --> B["Rust/WASM Local Pre-Scan<br/>+ PII Shield (<1 ms)"]
+  B --> C["Stateless LLM Extraction<br/>(Redacted Text Only)"]
+  C -- "No key / timeout" --> D["Offline Deterministic<br/>Fallback Analyzer"]
+  C --> E["Local PII Re-Hydration<br/>+ Verbatim UTF-16 Quote Pinning"]
+  D --> E
+  E --> F["SHA-256 VRB- Seal<br/>(.verba.json / #s=... Verify Link /<br/>Scope Sign-Off PDF)"]
+```
+
+---
+
 ## 60-Second Judge Walkthrough
 
-Follow these 6 clicks to verify every deterministic Rust/WASM guarantee end-to-end in under a minute:
+Follow these steps to verify Verba's privacy shield, deterministic Rust/WASM verification, and tamper-evident exports in under a minute:
 
-1. **Hover sample cards on landing** → inspect the live interactive Obsidian preview card and `<1 ms` local Rust/WASM pre-scan without sending any API request.
-2. **Click Sample 4 (`Messy WhatsApp + ₹ Budget`)** → watch the 3-step Verification Progress HUD extract a quote-grounded brief and flag the internal timeline contradiction.
-3. **Click any extracted requirement card** → smoothly scroll and flash the exact verbatim UTF-16 span (`[start:end]`) inside the pinned source message.
-4. **Open `Audit Log` → click `Run 3-Attack Hallucination Benchmark`** → watch compiled `verba-core.wasm` block `3/3` adversarial AI fabrications (invented `$18,000` budget, `March 15` deadline, and `Native iOS & Android` apps) in `<1 ms` live in-browser.
-5. **Click `+ Client Reply` → `Load Sample Reply` → `Analyze & Compare Revision`** → watch readiness jump, timeline conflict resolve, and `Rev 1 → Rev 2` diff populate.
-6. **Click the `VRB-` Seal → `Simulate 1-Byte Tamper`** → watch real FIPS 180-4 SHA-256 verification trigger the mismatch banner (and click `Restore Verified Seal` to revert), then flip the **Light / Dark mode** toggle in the navbar.
+1. **Test Local PII Shield Masking (`<1 ms`)** → paste any email, phone, UPI ID, or API token (or click **Sample 3**) to see the composer pill show `PII Shield · N masked`; raw PII is replaced with `[EMAIL_1]` / `[PHONE_1]` before `/api/analyze` is called and re-hydrated locally in-browser (verifiable in the **Privacy Shield Receipt** inside `Audit Log`).
+2. **Hover Sample Cards & Run Sample 4 (`Messy WhatsApp + ₹ Budget`)** → inspect the live Obsidian preview on landing, then run Sample 4 to watch the **3-Step Verification Progress HUD** extract a quote-grounded brief, pin verbatim UTF-16 spans (`[start:end]`), and flag the internal timeline contradiction.
+3. **Open `Audit Log` → `Run 3-Attack Hallucination Benchmark`** → watch `verba-core.wasm` block **`3/3` adversarial fabrications** (`$18,000 fixed retainer`, `Launch locked for March 15`, `Native iOS & Android companion apps`) in sub-millisecond Rust time.
+4. **Converge `Rev 1 → Rev 2`** → click **`+ Client Reply` → `Load Sample Reply` → `Analyze & Compare Revision`** to watch readiness jump, the timeline conflict resolve, and the revision diff populate.
+5. **1-Click Tamper Proof, `#s=...` Verify Link & Sign-Off PDF** → click the **`VRB-`** seal to run **`Simulate 1-Byte Tamper`** (triggers real Rust/WASM SHA-256 mismatch + **`Restore Verified Seal`**), click **`Copy Verify Link`** to copy a zero-server `#s=...` link, and click **`Print / PDF`** for the formal Scope & Sign-Off Sheet.
+6. **Flip Light / True-Black Dark Mode & Revisit History** → toggle the navbar theme switch (`#E6EAF1` studio light ↔ `#09090B` true-black dark mode) and reopen prior sealed briefs from **`Recent (N)`** local history.
 
 ---
 
@@ -34,15 +50,20 @@ Follow these 6 clicks to verify every deterministic Rust/WASM guarantee end-to-e
 | ![Split-screen verified workspace and contradiction scanner](docs/workspace.png) | ![Dark mode split-screen verified workspace and conflict scanner](docs/workspace-dark.png) |
 | *Verbatim quote spans, wavy vague-term links, and conflict detection.* | *High-contrast semantic highlights, GuardrailBar, and dark dossier.* |
 
-| Guardrail Audit Drawer & Synthetic Self-Test | Multi-Round Convergence Diff (`Rev 1 → Rev 2`) |
+| 3-Attack Hallucination Benchmark (`3/3 Blocked`) | Multi-Round Convergence Diff (`Rev 1 → Rev 2`) |
 | :---: | :---: |
-| ![Rust/WASM Audit Drawer and synthetic $18k claim self-test](docs/audit-drawer.png) | ![Revision diff showing readiness delta and scope additions](docs/diff-view.png) |
-| *Per-requirement audit diff plus live synthetic `$18,000` claim catch in WASM.* | *Tracks readiness delta, resolved timeline conflict, and new scope additions.* |
+| ![Rust/WASM Audit Drawer and 3-Attack Hallucination Benchmark](docs/audit-drawer.png) | ![Revision diff showing readiness delta and scope additions](docs/diff-view.png) |
+| *Per-requirement audit diff plus `3/3` adversarial fabrication catch in WASM.* | *Tracks readiness delta, resolved timeline conflict, and new scope additions.* |
 
-| Cryptographic `.verba.json` Tamper Detection | Mobile Workspace (`390×844`) |
+| 1-Click SHA-256 Tamper Detection | Formal Scope & Sign-Off PDF Sheet |
 | :---: | :---: |
-| ![Integrity seal mismatch banner with expected vs computed SHA-256](docs/tamper-alert.png) | <img src="docs/mobile.png" alt="Mobile landing and workspace at 390px width" width="280" /> |
-| *1-byte mutation triggers Rust/WASM SHA-256 mismatch banner with 1-click restore.* | *Clean responsive layout and `44px` touch targets with zero horizontal scroll.* |
+| ![Integrity seal mismatch banner with expected vs computed SHA-256](docs/tamper-alert.png) | ![White-paper Scope and Sign-Off PDF sheet with dual signatures](docs/print-preview.png) |
+| *1-byte mutation triggers Rust/WASM SHA-256 mismatch banner with 1-click restore.* | *Always prints pure `#FFFFFF` paper with excluded-scope callout and sign-off lines.* |
+
+| Mobile Workspace (`390×844`) |
+| :---: |
+| <img src="docs/mobile.png" alt="Mobile landing and workspace at 390px width" width="280" /> |
+| *Clean responsive layout and `44px` touch targets with zero horizontal scroll.* |
 
 ---
 
@@ -53,33 +74,19 @@ Follow these 6 clicks to verify every deterministic Rust/WASM guarantee end-to-e
 
 ---
 
-## Architecture & Verification Pipeline
-
-```mermaid
-flowchart LR
-  A["Client Message / Reply"] --> B["Local Rust Pre-Flight (<1 ms)"]
-  B --> C["Stateless POST /api/analyze<br/>Zod + <client_message> Delimiters"]
-  C --> D["Adaption AI LLM<br/>(gemma-4-26b-a4b-it / fallback deepseek-v4.1-flash-1017)"]
-  C -- "No key / timeout" --> E["Offline Deterministic Analyzer"]
-  D --> F["Client-Side Rust/WASM Core<br/>(verba-core, 127 KB gzip)"]
-  E --> F
-  F --> G["Verified Brief · UTF-16 Highlights<br/>Multi-Round Diff · Exports · SHA-256 Seal"]
-```
-
----
-
 ## Rust/WASM Verification Core (`verba-core/`)
 
-Compiled to WebAssembly (`303,986` bytes raw / `127,240` bytes gzipped; JS glue `14,324` bytes raw / `2,726` bytes gzipped) and backed by **33 passing Rust unit tests** (`cargo test`), exporting 8 deterministic functions:
+Compiled to WebAssembly (`321,694` bytes raw) and backed by **36 passing Rust unit tests** (`cargo test`), exporting 9 deterministic functions:
 
-1. **`verify_extraction(original_text, draft_json)`** — Normalizes case, whitespace, smart quotes, and dashes to match verbatim quotes with exact UTF-16 `[start, end]` spans; scores token overlap (`>= 0.55` paraphrase -> `Unclear`, `< 0.55` unverified -> `Missing`); enforces currency/number/duration grounding (`45k` <-> `45000`, `₹`/`$`/`%`/durations) flagging `numeric_mismatch: true` on invented figures.
-2. **`scan_vague_terms(original_text)`** — Word-boundary scanner detecting subjective/hedging phrases (*modern*, *simple*, *ASAP*, *around ₹45k*, *like X*, *flexible*, etc.) with category tags and clarification prompts.
-3. **`scan_contradictions(original_text)`** — Pairwise detector flagging conflicting **timeline**, **budget**, and **scope** statements with dual UTF-16 spans (`span_a`, `span_b`) and ready-to-send questions.
-4. **`compute_readiness(verified_json, brief_json)`** — Computes a `0–100` readiness score alongside `tbc_fields` and `blocking_unknowns`.
-5. **`preflight_scan(original_text)`** — Instant local composer scan summarizing vague phrases and conflict categories as the user types.
-6. **`diff_revisions(...)`** — Compares consecutive rounds (`Rev N -> Rev N+1`) to report `readiness_delta`, `newly_confirmed`, `upgraded_items`, `scope_additions`, and `resolved_conflicts`.
-7. **`compute_brief_seal(payload_json)`** — Zero-dependency FIPS 180-4 SHA-256 over `"verba-snapshot-v1\n" + payload_json`, returning a 64-char hex digest and `VRB-XXXX-XXXX-XXXX` seal code.
-8. **`verify_snapshot_seal(payload_json, expected_sha256)`** — Constant-time byte comparison returning `valid: true | false` plus expected vs. computed digests.
+1. **`redact_pii(text)`** — Zero-dependency `<1 ms` PII & secret redactor replacing emails (`[EMAIL_1]`), Indian/international phones (`[PHONE_1]`), UPI IDs (`[UPI_1]`), and secret keys (`sk_...`, `pt_live_...`, `ghp_...`, `AIza...` → `[SECRET_1]`) before any API call, then re-hydrating locally in-browser.
+2. **`verify_extraction(original_text, draft_json)`** — Normalizes case, whitespace, smart quotes, and dashes to match verbatim quotes with exact UTF-16 `[start, end]` spans; scores token overlap (`>= 0.55` paraphrase -> `Unclear`, `< 0.55` unverified -> `Missing`); enforces currency/number/duration grounding (`45k` <-> `45000`, `₹`/`$`/`%`/durations) flagging `numeric_mismatch: true` on invented figures.
+3. **`scan_vague_terms(original_text)`** — Word-boundary scanner detecting subjective/hedging phrases (*modern*, *simple*, *ASAP*, *around ₹45k*, *like X*, *flexible*, etc.) with category tags and clarification prompts.
+4. **`scan_contradictions(original_text)`** — Pairwise detector flagging conflicting **timeline**, **budget**, and **scope** statements with dual UTF-16 spans (`span_a`, `span_b`) and ready-to-send questions.
+5. **`compute_readiness(verified_json, brief_json)`** — Computes a `0–100` readiness score alongside `tbc_fields` and `blocking_unknowns`.
+6. **`preflight_scan(original_text)`** — Instant local composer scan summarizing vague phrases and conflict categories as the user types.
+7. **`diff_revisions(...)`** — Compares consecutive rounds (`Rev N -> Rev N+1`) to report `readiness_delta`, `newly_confirmed`, `upgraded_items`, `scope_additions`, and `resolved_conflicts`.
+8. **`compute_brief_seal(payload_json)`** — Zero-dependency FIPS 180-4 SHA-256 over `"verba-snapshot-v1\n" + payload_json`, returning a 64-char hex digest and `VRB-XXXX-XXXX-XXXX` seal code.
+9. **`verify_snapshot_seal(payload_json, expected_sha256)`** — Constant-time byte comparison returning `valid: true | false` plus expected vs. computed digests.
 
 ---
 
@@ -138,7 +145,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Build & Test Verification
 
 ```bash
-# Run all 33 Rust unit tests (verification, vague terms, contradictions, readiness, diff, SHA-256 seal)
+# Run all 36 Rust unit tests (verification, PII redaction, vague terms, contradictions, readiness, diff, SHA-256 seal)
 cargo test --manifest-path verba-core/Cargo.toml
 
 # Optional: rebuild release WASM into public/wasm/
