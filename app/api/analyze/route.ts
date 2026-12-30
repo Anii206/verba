@@ -14,7 +14,8 @@ export const maxDuration = 60;
 
 const MAX_RAW_BODY_BYTES = 48 * 1024; // 48 KB
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 25;
+const RATE_LIMIT_MAX_REQUESTS = 30;
+const MAX_RATE_LIMIT_IPS = 1000;
 const DEFAULT_LLM_TIMEOUT_MS = 45_000;
 const MIN_LLM_TIMEOUT_MS = 5_000;
 const MAX_LLM_TIMEOUT_MS = 55_000;
@@ -106,6 +107,14 @@ function checkRateLimit(ip: string | null): number | null {
 
   recent.push(now);
   rateLimitStore.set(ip, recent);
+
+  if (rateLimitStore.size > MAX_RATE_LIMIT_IPS) {
+    for (const [storedIp, timestamps] of rateLimitStore.entries()) {
+      if (timestamps.every((ts) => ts <= windowStart)) {
+        rateLimitStore.delete(storedIp);
+      }
+    }
+  }
   return null;
 }
 
@@ -267,6 +276,14 @@ export async function POST(request: Request) {
           "Retry-After": String(retryAfter),
         },
       }
+    );
+  }
+
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("application/json")) {
+    return NextResponse.json(
+      { error: "Content-Type must be application/json." },
+      { status: 415, headers: NO_STORE_HEADERS }
     );
   }
 

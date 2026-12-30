@@ -62,10 +62,12 @@ export function GuardrailAuditDrawer({
   const [testError, setTestError] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const isTestingRef = useRef(false);
 
   useEffect(() => {
     setBenchmarkResult(null);
     setTestError(null);
+    isTestingRef.current = false;
   }, [originalText]);
 
   useEffect(() => {
@@ -105,6 +107,8 @@ export function GuardrailAuditDrawer({
   if (!open) return null;
 
   const handleRunBenchmark = async () => {
+    if (isTestingRef.current) return;
+    isTestingRef.current = true;
     setIsTesting(true);
     setTestError(null);
     try {
@@ -120,6 +124,7 @@ export function GuardrailAuditDrawer({
           : "Adversarial hallucination benchmark failed."
       );
     } finally {
+      isTestingRef.current = false;
       setIsTesting(false);
     }
   };

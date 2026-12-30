@@ -1,7 +1,7 @@
 import type { VerbaSnapshotEnvelope } from "./snapshot";
 
 export const MAX_SHARE_HASH_BYTES = 16 * 1024; // 16 KB encoded limit
-const MAX_DECOMPRESSED_BYTES = 512 * 1024; // 512 KB decompression guard
+const MAX_DECOMPRESSED_BYTES = 256 * 1024; // 256 KB deflate-bomb guard
 
 function toBase64Url(bytes: Uint8Array): string {
   const chunkSize = 0x8000;
@@ -80,10 +80,17 @@ async function decompressDeflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
   const writer = stream.writable.getWriter();
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
+
   const readPromise = readStreamWithLimit(stream.readable);
-  await writer.write(copy);
-  await writer.close();
-  return await readPromise;
+  const writePromise = writer
+    .write(copy)
+    .then(() => writer.close())
+    .catch(() => {
+      // Ignore write abort errors when readStreamWithLimit cancels on bomb ceiling
+    });
+
+  const [decompressed] = await Promise.all([readPromise, writePromise]);
+  return decompressed;
 }
 
 export async function encodeSharePayload(snapshotJson: string): Promise<string> {

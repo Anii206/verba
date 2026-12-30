@@ -314,6 +314,11 @@ export function VerbaWorkspace() {
   const [isCopyingLink, setIsCopyingLink] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef<boolean>(false);
+  const requestIdRef = useRef<number>(0);
+  const isTamperingRef = useRef<boolean>(false);
+  const isSavingRef = useRef<boolean>(false);
+  const isCopyingLinkRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
   const integrityBannerRef = useRef<HTMLElement | null>(null);
@@ -389,8 +394,8 @@ export function VerbaWorkspace() {
       }
     });
 
-    const rawHash = window.location.hash;
-    if (rawHash && rawHash.startsWith("#s=")) {
+    const processHash = (rawHash: string) => {
+      if (!rawHash || !rawHash.startsWith("#s=")) return;
       decodeSharePayload(rawHash)
         .then((json) => {
           if (!active) return;
@@ -410,10 +415,18 @@ export function VerbaWorkspace() {
           setImportError(msg);
           showToast(msg, "error");
         });
-    }
+    };
+
+    processHash(window.location.hash);
+
+    const onHashChange = () => {
+      processHash(window.location.hash);
+    };
+    window.addEventListener("hashchange", onHashChange);
 
     return () => {
       active = false;
+      window.removeEventListener("hashchange", onHashChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -557,6 +570,8 @@ export function VerbaWorkspace() {
   }, [hasResult, revisions, activeRevisionIndex, editableBrief, questions]);
 
   const handleAnalyze = async (overrideText?: string, sampleId?: string) => {
+    if (inFlightRef.current) return;
+
     const raw = (overrideText ?? inputText).trim();
     if (raw.length < 5) {
       setErrorMsg("Please paste a client message of at least 5 characters.");
@@ -568,6 +583,9 @@ export function VerbaWorkspace() {
       );
       return;
     }
+
+    inFlightRef.current = true;
+    const reqId = ++requestIdRef.current;
 
     if (overrideText !== undefined) {
       setInputText(overrideText);
@@ -589,7 +607,7 @@ export function VerbaWorkspace() {
 
     runPreflightScan(raw)
       .then((res) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestIdRef.current === reqId) {
           setHudPreflight({
             vagueCount: res.scan.vague_count,
             conflictCount: res.scan.contradiction_count,
@@ -599,14 +617,14 @@ export function VerbaWorkspace() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestIdRef.current === reqId) {
           setHudPreflight({ vagueCount: 0, conflictCount: 0, executionMs: 0.4 });
           setPipelineStage((prev) => (prev < 2 ? 2 : prev));
         }
       });
 
     const stageTimer = window.setTimeout(() => {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && requestIdRef.current === reqId) {
         setPipelineStage((prev) => (prev < 2 ? 2 : prev));
       }
     }, 350);
@@ -618,7 +636,7 @@ export function VerbaWorkspace() {
 
       if (piiShieldEnabled) {
         const piiRes = await runRedactPii(raw);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestIdRef.current !== reqId) return;
         outboundText = piiRes.result.redacted_text;
         piiReplacements = piiRes.result.replacements;
         piiMs = piiRes.executionMs;
@@ -634,7 +652,7 @@ export function VerbaWorkspace() {
       const payload = (await response.json()) as AnalyzeApiResponse & {
         error?: string;
       };
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestIdRef.current !== reqId) return;
 
       if (!response.ok || payload.error) {
         throw new Error(payload.error || "Failed to analyze client request.");
@@ -645,10 +663,9 @@ export function VerbaWorkspace() {
         piiReplacements
       );
 
-      setPipelineStage(2);
       setPipelineStage(3);
       const verified = await runWasmVerification(raw, rehydratedDraft);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestIdRef.current !== reqId) return;
 
       const initialBrief = toEditableBrief(rehydratedDraft);
       const initialQuestions = toEditableQuestions(
@@ -723,6 +740,7 @@ export function VerbaWorkspace() {
     } catch (err) {
       if (
         controller.signal.aborted ||
+        requestIdRef.current !== reqId ||
         (err instanceof DOMException && err.name === "AbortError")
       ) {
         return;
@@ -734,13 +752,17 @@ export function VerbaWorkspace() {
       );
     } finally {
       window.clearTimeout(stageTimer);
-      if (abortControllerRef.current === controller) {
-        setIsAnalyzing(false);
+      if (requestIdRef.current === reqId) {
+        inFlightRef.current = false;
+        if (abortControllerRef.current === controller) {
+          setIsAnalyzing(false);
+        }
       }
     }
   };
 
   const handleAnalyzeReply = async () => {
+    if (inFlightRef.current) return;
     const latestRev = revisions[revisions.length - 1];
     if (!latestRev) return;
 
@@ -761,6 +783,9 @@ export function VerbaWorkspace() {
       return;
     }
 
+    inFlightRef.current = true;
+    const reqId = ++requestIdRef.current;
+
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -772,7 +797,7 @@ export function VerbaWorkspace() {
 
     runPreflightScan(trimmedReply)
       .then((res) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestIdRef.current === reqId) {
           setHudPreflight({
             vagueCount: res.scan.vague_count,
             conflictCount: res.scan.contradiction_count,
@@ -782,14 +807,14 @@ export function VerbaWorkspace() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && requestIdRef.current === reqId) {
           setHudPreflight({ vagueCount: 0, conflictCount: 0, executionMs: 0.4 });
           setPipelineStage((prev) => (prev < 2 ? 2 : prev));
         }
       });
 
     const stageTimer = window.setTimeout(() => {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && requestIdRef.current === reqId) {
         setPipelineStage((prev) => (prev < 2 ? 2 : prev));
       }
     }, 350);
@@ -801,7 +826,7 @@ export function VerbaWorkspace() {
 
       if (piiShieldEnabled) {
         const piiRes = await runRedactPii(nextCanonicalText);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestIdRef.current !== reqId) return;
         outboundThread = piiRes.result.redacted_text;
         piiReplacements = piiRes.result.replacements;
         piiMs = piiRes.executionMs;
@@ -817,7 +842,7 @@ export function VerbaWorkspace() {
       const payload = (await response.json()) as AnalyzeApiResponse & {
         error?: string;
       };
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestIdRef.current !== reqId) return;
 
       if (!response.ok || payload.error) {
         throw new Error(payload.error || "Failed to analyze client reply.");
@@ -828,14 +853,13 @@ export function VerbaWorkspace() {
         piiReplacements
       );
 
-      setPipelineStage(2);
       setPipelineStage(3);
       const verified = await runWasmVerification(
         nextCanonicalText,
         rehydratedDraft,
         { text: trimmedReply, utf16Offset: nextStart }
       );
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestIdRef.current !== reqId) return;
 
       const diff = await runRevisionDiff({
         prevVerification: latestRev.wasmResult.verification,
@@ -845,7 +869,7 @@ export function VerbaWorkspace() {
         prevConflicts: latestRev.wasmResult.contradictions,
         nextConflicts: verified.contradictions,
       });
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestIdRef.current !== reqId) return;
 
       const nextRound = latestRev.roundNumber + 1;
       const nextBrief = toEditableBrief(
@@ -926,6 +950,7 @@ export function VerbaWorkspace() {
     } catch (err) {
       if (
         controller.signal.aborted ||
+        requestIdRef.current !== reqId ||
         (err instanceof DOMException && err.name === "AbortError")
       ) {
         return;
@@ -937,8 +962,11 @@ export function VerbaWorkspace() {
       );
     } finally {
       window.clearTimeout(stageTimer);
-      if (abortControllerRef.current === controller) {
-        setIsAnalyzing(false);
+      if (requestIdRef.current === reqId) {
+        inFlightRef.current = false;
+        if (abortControllerRef.current === controller) {
+          setIsAnalyzing(false);
+        }
       }
     }
   };
@@ -969,6 +997,9 @@ export function VerbaWorkspace() {
   };
 
   const handleClear = () => {
+    requestIdRef.current += 1;
+    inFlightRef.current = false;
+    isTamperingRef.current = false;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsAnalyzing(false);
@@ -1021,6 +1052,7 @@ export function VerbaWorkspace() {
 
   const handleSaveSnapshot = async () => {
     if (
+      isSavingRef.current ||
       isSavingSnapshot ||
       !editableBrief ||
       revisions.length === 0 ||
@@ -1029,6 +1061,7 @@ export function VerbaWorkspace() {
       return;
     }
 
+    isSavingRef.current = true;
     setIsSavingSnapshot(true);
     setImportError(null);
     try {
@@ -1071,12 +1104,21 @@ export function VerbaWorkspace() {
         err instanceof Error ? err.message : "Failed to save snapshot."
       );
     } finally {
+      isSavingRef.current = false;
       setIsSavingSnapshot(false);
     }
   };
 
   const handleSimulateTamper = async () => {
-    if (!editableBrief || revisions.length === 0) return;
+    if (
+      isTamperingRef.current ||
+      snapshotIntegrity?.status === "tampered" ||
+      !editableBrief ||
+      revisions.length === 0
+    ) {
+      return;
+    }
+    isTamperingRef.current = true;
     setImportError(null);
 
     try {
@@ -1087,19 +1129,21 @@ export function VerbaWorkspace() {
         questions,
       });
 
-      cleanBackupRef.current = {
-        revisions,
-        activeRevisionIndex,
-        brief: editableBrief,
-        questions,
-        seal: {
-          status: "verified",
-          sealCode: seal.seal_code,
-          expectedSha256: seal.sha256,
-          computedSha256: seal.sha256,
-          sealedAt: envelope.sealed_at,
-        },
-      };
+      if (!cleanBackupRef.current) {
+        cleanBackupRef.current = {
+          revisions,
+          activeRevisionIndex,
+          brief: editableBrief,
+          questions,
+          seal: {
+            status: "verified",
+            sealCode: seal.seal_code,
+            expectedSha256: seal.sha256,
+            computedSha256: seal.sha256,
+            sealedAt: envelope.sealed_at,
+          },
+        };
+      }
 
       const parsedPayload = JSON.parse(envelope.payload_json) as {
         revisions: RevisionSnapshot[];
@@ -1148,13 +1192,17 @@ export function VerbaWorkspace() {
       setImportError(
         err instanceof Error ? err.message : "Failed to simulate tamper check."
       );
+    } finally {
+      isTamperingRef.current = false;
     }
   };
 
   const handleRestoreVerifiedSeal = async () => {
+    if (isTamperingRef.current) return;
     const backup = cleanBackupRef.current;
     if (!backup) return;
 
+    isTamperingRef.current = true;
     try {
       const { envelope } = await createSealedSnapshotEnvelope({
         revisions: backup.revisions,
@@ -1186,6 +1234,8 @@ export function VerbaWorkspace() {
       setImportError(
         err instanceof Error ? err.message : "Failed to restore verified seal."
       );
+    } finally {
+      isTamperingRef.current = false;
     }
   };
 
@@ -1259,6 +1309,7 @@ export function VerbaWorkspace() {
 
   const handleCopyVerifyLink = async () => {
     if (
+      isCopyingLinkRef.current ||
       isCopyingLink ||
       !editableBrief ||
       revisions.length === 0 ||
@@ -1267,6 +1318,7 @@ export function VerbaWorkspace() {
       return;
     }
 
+    isCopyingLinkRef.current = true;
     setIsCopyingLink(true);
     setImportError(null);
     try {
@@ -1277,7 +1329,13 @@ export function VerbaWorkspace() {
         questions,
       });
       const shareUrl = await buildShareUrl(envelope);
-      await navigator.clipboard.writeText(shareUrl);
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch {
+        throw new Error(
+          "Clipboard permission blocked. Try Save Brief File instead."
+        );
+      }
       showToast("Copied zero-server verify link", "success");
     } catch (err) {
       const msg =
@@ -1287,6 +1345,7 @@ export function VerbaWorkspace() {
       setImportError(msg);
       showToast(msg, "error");
     } finally {
+      isCopyingLinkRef.current = false;
       setIsCopyingLink(false);
     }
   };
@@ -1295,6 +1354,9 @@ export function VerbaWorkspace() {
     rawText: string,
     sourceLabel: "file" | "verify-link" | "history" = "file"
   ) => {
+    requestIdRef.current += 1;
+    inFlightRef.current = false;
+    isTamperingRef.current = false;
     abortControllerRef.current?.abort();
     setIsAnalyzing(false);
     setImportError(null);
@@ -1741,7 +1803,10 @@ export function VerbaWorkspace() {
               <button
                 type="button"
                 title="Open & verify a saved .verba.json brief"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => {
+                  setIsHistoryOpen(false);
+                  fileInputRef.current?.click();
+                }}
                 className="verba-glass-pill verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[#11131D] hover:bg-white/95 dark:text-[#F8F8FA] dark:hover:bg-[#27272F]"
               >
                 <FolderOpen className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
@@ -1755,7 +1820,10 @@ export function VerbaWorkspace() {
                     type="button"
                     data-testid="verba-recent-button"
                     aria-expanded={isHistoryOpen}
-                    onClick={() => setIsHistoryOpen((o) => !o)}
+                    onClick={() => {
+                      setIsAuditDrawerOpen(false);
+                      setIsHistoryOpen((o) => !o);
+                    }}
                     className="verba-glass-pill verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#11131D] hover:bg-white/95 dark:text-[#F8F8FA] dark:hover:bg-[#27272F]"
                   >
                     <Clock className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
@@ -1826,7 +1894,10 @@ export function VerbaWorkspace() {
                 <>
                   <button
                     type="button"
-                    onClick={() => setIsReplyComposerOpen((o) => !o)}
+                    onClick={() => {
+                      setIsHistoryOpen(false);
+                      setIsReplyComposerOpen((o) => !o);
+                    }}
                     className="verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
                   >
                     <MessageSquarePlus className="h-3.5 w-3.5 text-[#F5A623]" />
@@ -2613,7 +2684,10 @@ export function VerbaWorkspace() {
               fallbackReason={apiMeta.fallback_reason}
               wasmResult={wasmResult}
               readiness={liveReadiness ?? wasmResult.readiness}
-              onOpenAuditDrawer={() => setIsAuditDrawerOpen(true)}
+              onOpenAuditDrawer={() => {
+                setIsHistoryOpen(false);
+                setIsAuditDrawerOpen(true);
+              }}
             />
 
             {/* Snapshot Integrity Strip (only when sealed or imported) */}

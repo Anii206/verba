@@ -130,6 +130,15 @@ export function BriefEditor({
   const previewPanelRef = useRef<HTMLDivElement | null>(null);
   const sealButtonRef = useRef<HTMLButtonElement | null>(null);
   const sealPopoverRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const sealTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (sealTimerRef.current !== null) window.clearTimeout(sealTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setUserEditedKeys({});
@@ -282,7 +291,12 @@ export function BriefEditor({
   };
 
   const handleCopy = async (channel: ExportChannel) => {
-    await navigator.clipboard.writeText(exportPayloads[channel]);
+    try {
+      await navigator.clipboard.writeText(exportPayloads[channel]);
+    } catch {
+      onNotify?.("Clipboard permission blocked", "error");
+      return;
+    }
     setCopiedChannel(channel);
     onNotify?.(
       channel === "whatsapp"
@@ -292,17 +306,32 @@ export function BriefEditor({
         : "Copied Markdown spec",
       "success"
     );
-    window.setTimeout(() => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
       setCopiedChannel((prev) => (prev === channel ? null : prev));
+      copyTimerRef.current = null;
     }, 1800);
   };
 
   const handleCopySealHash = async () => {
     if (!sealInfo) return;
-    await navigator.clipboard.writeText(sealInfo.computedSha256);
+    try {
+      await navigator.clipboard.writeText(sealInfo.computedSha256);
+    } catch {
+      onNotify?.("Clipboard permission blocked", "error");
+      return;
+    }
     setCopiedSeal(true);
     onNotify?.("Copied SHA-256 digest", "success");
-    window.setTimeout(() => setCopiedSeal(false), 1800);
+    if (sealTimerRef.current !== null) {
+      window.clearTimeout(sealTimerRef.current);
+    }
+    sealTimerRef.current = window.setTimeout(() => {
+      setCopiedSeal(false);
+      sealTimerRef.current = null;
+    }, 1800);
   };
 
   const handlePrint = async () => {
@@ -419,7 +448,10 @@ export function BriefEditor({
               <button
                 ref={previewToggleRef}
                 type="button"
-                onClick={() => setIsPreviewOpen((prev) => !prev)}
+                onClick={() => {
+                  setIsSealPopoverOpen(false);
+                  setIsPreviewOpen((prev) => !prev);
+                }}
                 className={`verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
                   isPreviewOpen
                     ? "bg-[#11131D] text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#09090B]"
@@ -483,7 +515,10 @@ export function BriefEditor({
                     type="button"
                     data-testid="verba-seal-button"
                     aria-expanded={isSealPopoverOpen}
-                    onClick={() => setIsSealPopoverOpen((o) => !o)}
+                    onClick={() => {
+                      setIsPreviewOpen(false);
+                      setIsSealPopoverOpen((o) => !o);
+                    }}
                     title={`Inspect tamper-proof SHA-256 seal (${sealInfo.sealCode})`}
                     className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3 py-1 font-mono-telemetry text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
                   >
@@ -829,6 +864,13 @@ export function ClientQuestionsPanel({
   const [copiedChannel, setCopiedChannel] = useState<ExportChannel | null>(
     null
   );
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const unansweredCount = questions.filter((q) => !q.answered).length;
 
@@ -901,7 +943,12 @@ export function ClientQuestionsPanel({
             revisionLabel,
             sealCode,
           });
-    await navigator.clipboard.writeText(payload);
+    try {
+      await navigator.clipboard.writeText(payload);
+    } catch {
+      onNotify?.("Clipboard permission blocked", "error");
+      return;
+    }
     setCopiedChannel(channel);
     onNotify?.(
       channel === "whatsapp"
@@ -911,8 +958,12 @@ export function ClientQuestionsPanel({
         : "Copied Markdown spec",
       "success"
     );
-    window.setTimeout(() => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
       setCopiedChannel((prev) => (prev === channel ? null : prev));
+      copyTimerRef.current = null;
     }, 1800);
   };
 
