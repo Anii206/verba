@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f6f6f8;
+  --canvas: #eff1f5;
   --surface: #ffffff;
   --surface-muted: #f2f3f6;
   --obsidian: #11131d;
@@ -122,6 +122,50 @@ body {
   will-change: transform;
 }
 
+@keyframes verba-skylight-breathe {
+  0% {
+    opacity: 0.78;
+    transform: translate3d(-6px, -4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(8px, 6px, 0);
+  }
+}
+
+.verba-skylight-stage {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000000 0%,
+    #000000 30%,
+    transparent 50%
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000000 0%,
+    #000000 30%,
+    transparent 50%
+  );
+}
+
+.verba-skylight-beam {
+  animation: verba-skylight-breathe 18s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes verba-contour-glint {
+  from {
+    stroke-dashoffset: 1340;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.verba-contour-glint {
+  animation: verba-contour-glint 14s linear infinite;
+}
+
 .verba-glass-pill {
   background: rgba(255, 255, 255, 0.62);
   -webkit-backdrop-filter: blur(14px) saturate(165%);
@@ -157,14 +201,26 @@ body {
     backdrop-filter: blur(8px) saturate(150%);
   }
 
-  .verba-cursor-grid {
+  .verba-cursor-grid,
+  .verba-cursor-daylight {
     display: none;
   }
 
   .verba-contour-drift,
-  .verba-contour-drift-reverse {
+  .verba-contour-drift-reverse,
+  .verba-contour-glint,
+  .verba-skylight-beam {
     animation: none;
     transform: none;
+  }
+
+  .verba-skylight-beam,
+  .verba-contour-glint {
+    opacity: 1;
+  }
+
+  .verba-contour-glint {
+    stroke-dashoffset: -240;
   }
 }
 
@@ -445,8 +501,22 @@ body {
     scroll-behavior: auto !important;
   }
 
-  .verba-cursor-grid {
+  .verba-cursor-grid,
+  .verba-cursor-daylight {
     display: none !important;
+  }
+
+  .verba-contour-drift,
+  .verba-contour-drift-reverse,
+  .verba-contour-glint,
+  .verba-skylight-beam {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .verba-contour-glint {
+    stroke-dashoffset: -240 !important;
   }
 }
 
