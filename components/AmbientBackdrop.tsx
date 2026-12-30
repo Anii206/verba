@@ -77,7 +77,7 @@ export function AmbientBackdrop() {
             className="h-full w-full blur-[22px]"
             style={{
               background:
-                "linear-gradient(122deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.025) 46%, transparent 78%)",
+                "linear-gradient(122deg, var(--backdrop-trough-core) 0%, var(--backdrop-trough-mid) 46%, transparent 78%)",
             }}
           />
         </div>
@@ -92,7 +92,7 @@ export function AmbientBackdrop() {
             className="verba-skylight-beam h-full w-full blur-[22px]"
             style={{
               background:
-                "linear-gradient(122deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.52) 44%, transparent 82%)",
+                "linear-gradient(122deg, var(--backdrop-ray-core) 0%, var(--backdrop-ray-mid) 44%, transparent 82%)",
             }}
           />
         </div>
@@ -106,7 +106,7 @@ export function AmbientBackdrop() {
             className="h-full w-full blur-[22px]"
             style={{
               background:
-                "linear-gradient(122deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.025) 46%, transparent 78%)",
+                "linear-gradient(122deg, var(--backdrop-trough-core) 0%, var(--backdrop-trough-mid) 46%, transparent 78%)",
             }}
           />
         </div>
@@ -122,7 +122,7 @@ export function AmbientBackdrop() {
             style={{
               animationDelay: "-4.5s",
               background:
-                "linear-gradient(122deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.54) 44%, transparent 82%)",
+                "linear-gradient(122deg, var(--backdrop-ray-core) 0%, var(--backdrop-ray-mid) 44%, transparent 82%)",
             }}
           />
         </div>
@@ -136,7 +136,7 @@ export function AmbientBackdrop() {
             className="h-full w-full blur-[22px]"
             style={{
               background:
-                "linear-gradient(122deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.025) 46%, transparent 78%)",
+                "linear-gradient(122deg, var(--backdrop-trough-core) 0%, var(--backdrop-trough-mid) 46%, transparent 78%)",
             }}
           />
         </div>
@@ -152,7 +152,7 @@ export function AmbientBackdrop() {
             style={{
               animationDelay: "-9s",
               background:
-                "linear-gradient(122deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.48) 44%, transparent 80%)",
+                "linear-gradient(122deg, var(--backdrop-ray-core) 0%, var(--backdrop-ray-mid) 44%, transparent 80%)",
             }}
           />
         </div>
@@ -164,7 +164,7 @@ export function AmbientBackdrop() {
         className="verba-cursor-daylight pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.28) 42%, transparent 72%)",
+            "radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), var(--backdrop-spotlight-core) 0%, var(--backdrop-spotlight-mid) 42%, transparent 72%)",
         }}
       />
 
@@ -174,7 +174,7 @@ export function AmbientBackdrop() {
           className="absolute inset-0"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(17, 19, 29, 0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 19, 29, 0.085) 1px, transparent 1px)",
+              "linear-gradient(to right, var(--backdrop-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--backdrop-grid) 1px, transparent 1px)",
             backgroundSize: "64px 64px",
           }}
         />
@@ -188,7 +188,7 @@ export function AmbientBackdrop() {
             >
               <path
                 d="M96 90.5v11M90.5 96h11"
-                stroke="rgba(17, 19, 29, 0.22)"
+                stroke="var(--backdrop-crosshair)"
                 strokeWidth="1"
                 fill="none"
               />
@@ -206,7 +206,7 @@ export function AmbientBackdrop() {
       >
         <g
           fill="none"
-          stroke="rgba(17, 19, 29, 0.13)"
+          stroke="var(--backdrop-contour)"
           strokeWidth="1.25"
           strokeLinecap="round"
         >
@@ -219,7 +219,7 @@ export function AmbientBackdrop() {
           className="verba-contour-glint"
           d="M-120 210 C 180 60, 440 280, 680 90 S 1120 -40, 1520 120"
           fill="none"
-          stroke="#FFFFFF"
+          stroke="var(--backdrop-glint)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeDasharray="160 900"
@@ -230,7 +230,7 @@ export function AmbientBackdrop() {
           className="verba-contour-glint"
           d="M-120 302 C 210 152, 470 372, 710 182 S 1150 52, 1550 212"
           fill="none"
-          stroke="#FFFFFF"
+          stroke="var(--backdrop-glint)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeDasharray="160 900"
@@ -245,7 +245,7 @@ export function AmbientBackdrop() {
       >
         <g
           fill="none"
-          stroke="rgba(17, 19, 29, 0.13)"
+          stroke="var(--backdrop-contour)"
           strokeWidth="1.25"
           strokeLinecap="round"
         >
@@ -258,7 +258,7 @@ export function AmbientBackdrop() {
           className="verba-contour-glint"
           d="M 140 930 C 460 720, 860 800, 1140 590 S 1420 420, 1600 510"
           fill="none"
-          stroke="#FFFFFF"
+          stroke="var(--backdrop-glint)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeDasharray="160 900"
@@ -272,7 +272,7 @@ export function AmbientBackdrop() {
         className="verba-cursor-grid absolute inset-0"
         style={{
           backgroundImage:
-            "linear-gradient(to right, rgba(17, 19, 29, 0.24) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 19, 29, 0.24) 1px, transparent 1px), radial-gradient(rgba(17, 19, 29, 0.34) 1.5px, transparent 1.5px)",
+            "linear-gradient(to right, var(--backdrop-cursor-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--backdrop-cursor-grid) 1px, transparent 1px), radial-gradient(var(--backdrop-cursor-dot) 1.5px, transparent 1.5px)",
           backgroundSize: "64px 64px, 64px 64px, 64px 64px",
           backgroundPosition: "0 0, 0 0, -0.5px -0.5px",
           WebkitMaskImage:

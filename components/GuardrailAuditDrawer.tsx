@@ -32,11 +32,11 @@ interface GuardrailAuditDrawerProps {
 function statusPillClasses(status: VerifiedRequirement["status"]): string {
   switch (status) {
     case "Confirmed":
-      return "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]";
+      return "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200";
     case "Unclear":
-      return "border-[#FDE68A] bg-[#FEF9EC] text-[#9A6300]";
+      return "border-[#FDE68A] bg-[#FEF9EC] text-[#9A6300] dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200";
     case "Missing":
-      return "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]";
+      return "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200";
   }
 }
 
@@ -112,7 +112,7 @@ export function GuardrailAuditDrawer({
 
   return (
     <div
-      className="verba-scrim-in fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/65 backdrop-blur-[10px] sm:items-stretch"
+      className="verba-scrim-in fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/65 backdrop-blur-[10px] dark:bg-[#000000]/75 sm:items-stretch"
       role="dialog"
       aria-modal="true"
       aria-label="Rust/WASM Guardrail Audit Log"
@@ -122,12 +122,12 @@ export function GuardrailAuditDrawer({
         }
       }}
     >
-      <aside className="verba-drawer-in-up sm:verba-drawer-in-right verba-scroll flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-t-[32px] bg-[#F6F6F8] shadow-2xl sm:h-full sm:max-h-none sm:rounded-t-none sm:rounded-l-[32px]">
+      <aside className="verba-drawer-in-up sm:verba-drawer-in-right verba-scroll flex max-h-[92vh] w-full max-w-2xl flex-col overflow-y-auto rounded-t-[32px] bg-[#F6F6F8] shadow-2xl dark:border-l dark:border-white/[0.1] dark:bg-[#111115] sm:h-full sm:max-h-none sm:rounded-t-none sm:rounded-l-[32px]">
         {/* Frosted Sticky Sheet Header with centered dark status pill and 40px circular close button */}
-        <header className="sticky top-0 z-10 border-b border-black/[0.06] bg-white/85 px-5 pt-4 pb-4 backdrop-blur-md sm:px-7">
+        <header className="sticky top-0 z-10 border-b border-black/[0.06] bg-white/85 px-5 pt-4 pb-4 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#111115]/90 sm:px-7">
           <div className="mb-3 flex items-center justify-between gap-3">
             <span className="h-10 w-10 shrink-0" aria-hidden="true" />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#11131D] px-3.5 py-1 font-mono-telemetry text-[11px] font-semibold tracking-wider text-[#FFFFFF]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#11131D] px-3.5 py-1 font-mono-telemetry text-[11px] font-semibold tracking-wider text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#09090B]">
               <span
                 aria-hidden="true"
                 className="h-1.5 w-1.5 rounded-full bg-[#F5A623]"
@@ -139,7 +139,7 @@ export function GuardrailAuditDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close audit log"
-              className="group verba-interactive inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F2F3F6] text-[#11131D] hover:scale-105 hover:bg-[#E5E7EB] active:scale-95"
+              className="group verba-interactive inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F2F3F6] text-[#11131D] hover:scale-105 hover:bg-[#E5E7EB] active:scale-95 dark:bg-[#1A1A20] dark:text-[#F8F8FA] dark:hover:bg-[#27272F]"
             >
               <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
             </button>
@@ -147,12 +147,12 @@ export function GuardrailAuditDrawer({
 
           <div className="text-center">
             <div className="inline-flex items-center justify-center gap-2">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#11131D]" />
-              <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#11131D]">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#11131D] dark:text-[#F8F8FA]" />
+              <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
                 Rust/WASM Guardrail Audit Log
               </h2>
             </div>
-            <p className="mt-0.5 text-xs text-[#6B7280]">
+            <p className="mt-0.5 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
               Deterministic client-side quote &amp; readiness verification trace
             </p>
           </div>
@@ -163,43 +163,43 @@ export function GuardrailAuditDrawer({
           {/* Telemetry Header */}
           <section className="verba-sheet rounded-[20px] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D] dark:text-[#F8F8FA]">
                 <Cpu className="h-3.5 w-3.5 text-[#F5A623]" />
                 WASM Telemetry &amp; Readiness Breakdown
               </span>
-              <span className="font-mono-telemetry text-[11px] text-[#6B7280]">
+              <span className="font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
                 verba_core_bg.wasm · {wasmResult.executionMs.toFixed(2)} ms
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5">
-                <div className="text-[11px] text-[#6B7280]">Readiness</div>
-                <div className="font-mono-telemetry text-base font-bold text-[#11131D]">
+              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5 dark:bg-[#1A1A20]">
+                <div className="text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">Readiness</div>
+                <div className="font-mono-telemetry text-base font-bold text-[#11131D] dark:text-[#F8F8FA]">
                   {readiness.score}%
                 </div>
               </div>
-              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5">
-                <div className="text-[11px] text-[#6B7280]">Vague Spans</div>
-                <div className="font-mono-telemetry text-base font-bold text-[#9A6300]">
+              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5 dark:bg-[#1A1A20]">
+                <div className="text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">Vague Spans</div>
+                <div className="font-mono-telemetry text-base font-bold text-[#9A6300] dark:text-amber-200">
                   {wasmResult.vagueScan.count}
                 </div>
               </div>
-              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5">
-                <div className="text-[11px] text-[#6B7280]">Conflicts</div>
-                <div className="font-mono-telemetry text-base font-bold text-[#9F1239]">
+              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5 dark:bg-[#1A1A20]">
+                <div className="text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">Conflicts</div>
+                <div className="font-mono-telemetry text-base font-bold text-[#9F1239] dark:text-rose-200">
                   {wasmResult.contradictions.count}
                 </div>
               </div>
-              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5">
-                <div className="text-[11px] text-[#6B7280]">TBC Fields</div>
-                <div className="font-mono-telemetry text-base font-bold text-[#11131D]">
+              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5 dark:bg-[#1A1A20]">
+                <div className="text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">TBC Fields</div>
+                <div className="font-mono-telemetry text-base font-bold text-[#11131D] dark:text-[#F8F8FA]">
                   {readiness.tbc_fields} / 7
                 </div>
               </div>
-              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5">
-                <div className="text-[11px] text-[#6B7280]">Blocking</div>
-                <div className="font-mono-telemetry text-base font-bold text-[#9F1239]">
+              <div className="rounded-[14px] bg-[#F2F3F6] px-3 py-2.5 dark:bg-[#1A1A20]">
+                <div className="text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">Blocking</div>
+                <div className="font-mono-telemetry text-base font-bold text-[#9F1239] dark:text-rose-200">
                   {readiness.blocking_unknowns}
                 </div>
               </div>
@@ -208,26 +208,26 @@ export function GuardrailAuditDrawer({
 
           {wasmResult.contradictions.count > 0 && (
             <section className="verba-sheet rounded-[20px] p-4">
-              <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9F1239]">
-                <GitCompareArrows className="h-3.5 w-3.5 text-[#E11D48]" />
+              <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#9F1239] dark:text-rose-200">
+                <GitCompareArrows className="h-3.5 w-3.5 text-[#E11D48] dark:text-rose-400" />
                 Internal Contradictions ({wasmResult.contradictions.count})
               </div>
               <ul className="space-y-2 text-xs">
                 {wasmResult.contradictions.contradictions.map((c, idx) => (
                   <li
                     key={`${c.category}-${idx}`}
-                    className="rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] p-3"
+                    className="rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] p-3 dark:border-rose-500/30 dark:bg-rose-500/15"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-[#E11D48] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFFFFF]">
                         {c.category}
                       </span>
-                      <span className="font-mono-telemetry text-[11px] text-[#6B7280]">
+                      <span className="font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
                         [{c.span_a[0]}:{c.span_a[1]}] vs [{c.span_b[0]}:
                         {c.span_b[1]}]
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[#11131D]">{c.explanation}</p>
+                    <p className="mt-1.5 text-[#11131D] dark:text-[#F8F8FA]">{c.explanation}</p>
                   </li>
                 ))}
               </ul>
@@ -236,8 +236,8 @@ export function GuardrailAuditDrawer({
 
           {/* Requirement Audit Table */}
           <section className="verba-sheet overflow-hidden rounded-[20px]">
-            <header className="border-b border-black/[0.06] bg-[#F2F3F6] px-4 py-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#11131D]">
+            <header className="border-b border-black/[0.06] bg-[#F2F3F6] px-4 py-3 dark:border-white/[0.08] dark:bg-[#1A1A20]">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#11131D] dark:text-[#F8F8FA]">
                 Per-Requirement Verification Diff (
                 {wasmResult.verification.requirements.length})
               </h3>
@@ -246,7 +246,7 @@ export function GuardrailAuditDrawer({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-black/[0.06] bg-[#F6F6F8] text-[11px] uppercase tracking-wider text-[#6B7280]">
+                  <tr className="border-b border-black/[0.06] bg-[#F6F6F8] text-[11px] uppercase tracking-wider text-[#6B7280] dark:border-white/[0.08] dark:bg-[#15151B] dark:text-[#A1A1AA]">
                     <th className="px-3.5 py-2.5 font-semibold">Requirement</th>
                     <th className="px-3.5 py-2.5 font-semibold">Draft</th>
                     <th className="px-3.5 py-2.5 font-semibold">Verified</th>
@@ -254,15 +254,15 @@ export function GuardrailAuditDrawer({
                     <th className="px-3.5 py-2.5 font-semibold">UTF-16 Span</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.05]">
+                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                   {wasmResult.verification.requirements.map((req, idx) => (
                     <tr key={`${req.title}-${idx}`} className="align-top">
                       <td className="px-3.5 py-2.5">
-                        <div className="font-medium text-[#11131D]">
+                        <div className="font-medium text-[#11131D] dark:text-[#F8F8FA]">
                           {req.title}
                         </div>
                         {req.guardrail_reason && (
-                          <div className="mt-1 text-[11px] leading-snug text-[#9F1239]">
+                          <div className="mt-1 text-[11px] leading-snug text-[#9F1239] dark:text-rose-200">
                             {req.guardrail_reason}
                           </div>
                         )}
@@ -288,20 +288,20 @@ export function GuardrailAuditDrawer({
                           {req.downgraded_by_guardrail && (
                             <ShieldAlert
                               aria-label="Downgraded by Rust"
-                              className="h-3.5 w-3.5 text-[#E11D48]"
+                              className="h-3.5 w-3.5 text-[#E11D48] dark:text-rose-400"
                             />
                           )}
                           {req.numeric_mismatch && (
-                            <span className="rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#9F1239]">
+                            <span className="rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#9F1239] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200">
                               Ungrounded number
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-3.5 py-2.5 font-mono-telemetry whitespace-nowrap text-[#11131D]">
+                      <td className="px-3.5 py-2.5 font-mono-telemetry whitespace-nowrap text-[#11131D] dark:text-[#F8F8FA]">
                         {Math.round(req.match_score * 100)}%
                       </td>
-                      <td className="px-3.5 py-2.5 font-mono-telemetry whitespace-nowrap text-[#6B7280]">
+                      <td className="px-3.5 py-2.5 font-mono-telemetry whitespace-nowrap text-[#6B7280] dark:text-[#A1A1AA]">
                         {req.span ? `[${req.span[0]}:${req.span[1]}]` : "—"}
                       </td>
                     </tr>
@@ -315,14 +315,14 @@ export function GuardrailAuditDrawer({
           <section className="verba-sheet rounded-[20px] p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D] dark:text-[#F8F8FA]">
                   <FlaskConical className="h-3.5 w-3.5 text-[#F5A623]" />
                   Live Guardrail Self-Test
                 </div>
-                <p className="mt-1 text-xs text-[#6B7280]">
+                <p className="mt-1 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
                   Passes your real message plus a synthetic draft (1 verbatim, 1
                   paraphrased, 1 invented claim) directly through compiled{" "}
-                  <code className="font-mono-telemetry text-[11px] text-[#11131D]">
+                  <code className="font-mono-telemetry text-[11px] text-[#11131D] dark:text-[#F8F8FA]">
                     verify_extraction()
                   </code>{" "}
                   without modifying your brief.
@@ -333,7 +333,7 @@ export function GuardrailAuditDrawer({
                 type="button"
                 disabled={isTesting}
                 onClick={handleRunSelfTest}
-                className="verba-interactive inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1E2233] active:scale-[0.985] disabled:opacity-60"
+                className="verba-interactive inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1E2233] active:scale-[0.985] disabled:opacity-60 dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
               >
                 {isTesting ? (
                   <>
@@ -350,18 +350,18 @@ export function GuardrailAuditDrawer({
             </div>
 
             {testError && (
-              <p className="mt-3 rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2 text-xs text-[#9F1239]">
+              <p className="mt-3 rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2 text-xs text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
                 {testError}
               </p>
             )}
 
             {selfTestResult && (
-              <div className="mt-4 space-y-2.5 border-t border-black/[0.06] pt-3">
+              <div className="mt-4 space-y-2.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-full border border-[#FDE68A] bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6300]">
+                  <span className="rounded-full border border-[#FDE68A] bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6300] dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200">
                     Synthetic guardrail test — ran locally in Rust/WASM
                   </span>
-                  <span className="font-mono-telemetry text-[11px] text-[#6B7280]">
+                  <span className="font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
                     {selfTestResult.executionMs.toFixed(2)} ms ·{" "}
                     {selfTestResult.verification.summary.downgraded_count}{" "}
                     downgraded
@@ -372,10 +372,10 @@ export function GuardrailAuditDrawer({
                   {selfTestResult.verification.requirements.map((item, idx) => (
                     <li
                       key={`${item.title}-${idx}`}
-                      className="rounded-[14px] bg-[#F2F3F6] p-3 text-xs"
+                      className="rounded-[14px] bg-[#F2F3F6] p-3 text-xs dark:bg-[#1A1A20]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#11131D]">
+                        <span className="font-semibold text-[#11131D] dark:text-[#F8F8FA]">
                           {item.title}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -386,7 +386,7 @@ export function GuardrailAuditDrawer({
                           >
                             {item.original_status}
                           </span>
-                          <ArrowRight className="h-3 w-3 text-[#6B7280]" />
+                          <ArrowRight className="h-3 w-3 text-[#6B7280] dark:text-[#A1A1AA]" />
                           <span
                             className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusPillClasses(
                               item.status
@@ -395,20 +395,20 @@ export function GuardrailAuditDrawer({
                             {item.status}
                           </span>
                           {item.numeric_mismatch && (
-                            <span className="rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[10px] font-semibold text-[#9F1239]">
+                            <span className="rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[10px] font-semibold text-[#9F1239] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200">
                               Ungrounded number
                             </span>
                           )}
-                          <span className="font-mono-telemetry text-[11px] text-[#6B7280]">
+                          <span className="font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
                             ({Math.round(item.match_score * 100)}%)
                           </span>
                         </div>
                       </div>
-                      <p className="mt-1 italic text-[#6B7280]">
+                      <p className="mt-1 italic text-[#6B7280] dark:text-[#A1A1AA]">
                         Quote: &ldquo;{item.quote}&rdquo;
                       </p>
                       {item.guardrail_reason && (
-                        <p className="mt-1 text-[#9F1239]">
+                        <p className="mt-1 text-[#9F1239] dark:text-rose-200">
                           <strong>Rust:</strong> {item.guardrail_reason}
                         </p>
                       )}

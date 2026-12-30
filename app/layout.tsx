@@ -47,9 +47,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[var(--canvas)] text-[#11131D] antialiased selection:bg-[#11131D]/12 selection:text-[#11131D]">
+      <head>
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/theme-init.js" />
+      </head>
+      <body className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] antialiased selection:bg-[#11131D]/12 selection:text-[#11131D] dark:selection:bg-white/20 dark:selection:text-white">
         {children}
       </body>
     </html>

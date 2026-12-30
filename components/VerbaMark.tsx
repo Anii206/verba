@@ -24,9 +24,8 @@ export function VerbaMark({ size = 28, className = "" }: VerbaMarkProps) {
         width="26"
         height="26"
         rx="7"
-        stroke="#FFFFFF"
-        strokeOpacity="0.12"
         strokeWidth="1"
+        className="stroke-white/[0.12] dark:stroke-white/[0.16]"
       />
       {/* Left proof bracket */}
       <path

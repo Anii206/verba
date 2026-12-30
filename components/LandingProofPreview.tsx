@@ -250,7 +250,7 @@ export function LandingProofPreview({
         </div>
 
         <div key={previewKey} className="verba-preview-swap">
-          <p className="mt-4 text-xs font-medium tracking-wide text-[#9CA3AF]">
+          <p className="mt-4 text-xs font-medium tracking-wide text-[#9CA3AF] dark:text-[#A1A1AA]">
             {activeSourceLabel}
           </p>
 
@@ -291,7 +291,7 @@ export function LandingProofPreview({
                       {row.label}
                     </span>
                   </div>
-                  <span className="shrink-0 font-mono-telemetry text-[11px] text-[#9CA3AF]">
+                  <span className="shrink-0 font-mono-telemetry text-[11px] text-[#9CA3AF] dark:text-[#A1A1AA]">
                     {row.detail}
                   </span>
                 </li>
@@ -304,20 +304,20 @@ export function LandingProofPreview({
       {/* Overlapping Floating Frosted Glass Seal Card */}
       <div className="verba-glass-light verba-enter verba-delay-3 relative z-10 mx-5 -mt-5 flex items-center justify-between gap-4 rounded-[24px] p-5 transition-transform duration-200 hover:-translate-y-[2px]">
         <div className="min-w-0">
-          <div className="text-[15px] font-semibold tracking-[-0.01em] text-[#11131D]">
+          <div className="text-[15px] font-semibold tracking-[-0.01em] text-[#11131D] dark:text-[#F8F8FA]">
             Quote-Verified Brief
           </div>
-          <div className="mt-0.5 truncate font-mono-telemetry text-[11px] text-[#6B7280]">
+          <div className="mt-0.5 truncate font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
             SHA-256 · VRB-9F2A... · Zero server storage
           </div>
         </div>
 
         <div
           aria-hidden="true"
-          className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#11131D] text-[#FFFFFF]"
+          className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#11131D] text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#09090B]"
         >
           <Check className="h-4 w-4" />
-          <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-[#F5A623] ring-2 ring-white" />
+          <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-[#F5A623] ring-2 ring-white dark:ring-[#141418]" />
         </div>
       </div>
     </aside>

@@ -209,10 +209,7 @@ export function GuardrailBar({
         {/* Right Group: Minimal Telemetry + White Pill Audit Log Button */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/15 pt-2 text-xs lg:flex-nowrap lg:justify-end lg:border-t-0 lg:pt-0 lg:gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:flex-nowrap">
-            <span
-              title={`Rust/WASM verification ran in ${executionMs.toFixed(2)} ms`}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.12] bg-white/[0.07] px-2.5 py-0.5 font-mono-telemetry text-[11px] font-medium text-[#9CA3AF]"
-            >
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.12] bg-white/[0.07] px-2.5 py-0.5 font-mono-telemetry text-[11px] font-medium text-[#9CA3AF] dark:text-[#A1A1AA]">
               <Cpu className="h-3 w-3 text-[#F5A623]" />
               {executionMs.toFixed(2)} ms
             </span>
@@ -268,9 +265,9 @@ export function GuardrailBar({
           <button
             type="button"
             onClick={onOpenAuditDrawer}
-            className="verba-interactive inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#11131D] hover:bg-[#F2F3F6] active:scale-[0.985]"
+            className="verba-interactive inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#11131D] hover:bg-[#F2F3F6] active:scale-[0.985] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
           >
-            <ClipboardList className="h-3.5 w-3.5 text-[#11131D]" />
+            <ClipboardList className="h-3.5 w-3.5 text-[#11131D] dark:text-[#09090B]" />
             Audit Log
           </button>
         </div>
