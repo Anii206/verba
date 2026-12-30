@@ -5,7 +5,7 @@
 [![CI](https://github.com/Anii206/verba/actions/workflows/ci.yml/badge.svg)](https://github.com/Anii206/verba/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B1A24.svg)](./LICENSE)
 
-**Live Demo:** [https://YOUR-VERCEL-URL.vercel.app](https://YOUR-VERCEL-URL.vercel.app)
+**Live Demo:** [https://verba-beta-eight.vercel.app](https://verba-beta-eight.vercel.app)
 
 ---
 
