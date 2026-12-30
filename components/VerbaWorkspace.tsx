@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   FolderOpen,
   Loader2,
   Lock,
@@ -17,14 +18,15 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import {
   BriefEditor,
   ClientQuestionsPanel,
-  PrintBriefSheet,
 } from "@/components/BriefEditor";
+import { PrintBriefSheet } from "@/components/PrintBriefSheet";
 import { GuardrailAuditDrawer } from "@/components/GuardrailAuditDrawer";
 import { GuardrailBar } from "@/components/GuardrailBar";
 import { LandingProofPreview } from "@/components/LandingProofPreview";
@@ -35,7 +37,14 @@ import {
 } from "@/components/SourceHighlighter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerbaMark } from "@/components/VerbaMark";
+import {
+  clearLocalHistory,
+  loadLocalHistory,
+  saveToLocalHistory,
+  type LocalHistoryEntry,
+} from "@/lib/history";
 import { GENERIC_SAMPLE_REPLY, SAMPLE_REQUESTS } from "@/lib/samples";
+import { buildShareUrl, decodeSharePayload } from "@/lib/shareLink";
 import {
   MAX_INPUT_CHARS,
   type AnalyzeApiResponse,
@@ -281,11 +290,16 @@ export function VerbaWorkspace() {
   const [piiReceipt, setPiiReceipt] = useState<PiiShieldReceipt | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [historyEntries, setHistoryEntries] = useState<LocalHistoryEntry[]>([]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isCopyingLink, setIsCopyingLink] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
   const integrityBannerRef = useRef<HTMLElement | null>(null);
+  const historyButtonRef = useRef<HTMLButtonElement | null>(null);
+  const historyPopoverRef = useRef<HTMLDivElement | null>(null);
   const dragDepthRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const cleanBackupRef = useRef<{
@@ -345,18 +359,74 @@ export function VerbaWorkspace() {
       ? `Rev ${activeRevision.roundNumber}`
       : undefined;
 
-  // Warm-load Rust/WASM module on mount without blocking first paint
+  // Warm-load Rust/WASM module, hydrate local history, and decode #s=... share links on mount
   useEffect(() => {
     let active = true;
+    setHistoryEntries(loadLocalHistory());
+
     warmUpVerbaWasm().then((ready) => {
       if (active && ready) {
         setIsWasmReady(true);
       }
     });
+
+    const rawHash = window.location.hash;
+    if (rawHash && rawHash.startsWith("#s=")) {
+      decodeSharePayload(rawHash)
+        .then((json) => {
+          if (!active) return;
+          return importSnapshotText(json, "verify-link");
+        })
+        .catch((err) => {
+          if (!active) return;
+          window.history.replaceState(
+            null,
+            "",
+            window.location.pathname + window.location.search
+          );
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Invalid or corrupted share link.";
+          setImportError(msg);
+          showToast(msg, "error");
+        });
+    }
+
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Close Recent history popover on Escape / click-outside and restore focus
+  useEffect(() => {
+    if (!isHistoryOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        const focusInside =
+          document.activeElement instanceof Node &&
+          historyPopoverRef.current?.contains(document.activeElement);
+        setIsHistoryOpen(false);
+        if (focusInside) {
+          window.requestAnimationFrame(() => historyButtonRef.current?.focus());
+        }
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (historyPopoverRef.current?.contains(target)) return;
+      if (historyButtonRef.current?.contains(target)) return;
+      setIsHistoryOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [isHistoryOpen]);
 
   // Debounced instant local pre-flight + PII scan when composer has >= 15 characters
   useEffect(() => {
@@ -622,6 +692,15 @@ export function VerbaWorkspace() {
       setHoveredSpan(null);
       setMobileTab("brief");
       setIsComposerExpanded(false);
+
+      persistBriefToHistory({
+        revisions: [rev1],
+        activeRevisionIndex: 0,
+        brief: initialBrief,
+        questions: initialQuestions,
+        readinessScore: verified.readiness.score,
+        rawText: raw,
+      });
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -813,6 +892,15 @@ export function VerbaWorkspace() {
       setIsAuditDrawerOpen(false);
       setHoveredSpan(null);
       setMobileTab("brief");
+
+      persistBriefToHistory({
+        revisions: nextRevisions,
+        activeRevisionIndex: nextRevisions.length - 1,
+        brief: nextBrief,
+        questions: nextQuestions,
+        readinessScore: verified.readiness.score,
+        rawText: nextCanonicalText,
+      });
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -1103,14 +1191,93 @@ export function VerbaWorkspace() {
       }
     };
 
-  const importSnapshotFile = async (file: File) => {
+  const persistBriefToHistory = (params: {
+    revisions: RevisionSnapshot[];
+    activeRevisionIndex: number;
+    brief: EditableBrief;
+    questions: EditableQuestion[];
+    readinessScore: number;
+    rawText: string;
+  }) => {
+    createSealedSnapshotEnvelope({
+      revisions: params.revisions,
+      activeRevisionIndex: params.activeRevisionIndex,
+      brief: params.brief,
+      questions: params.questions,
+    })
+      .then(({ envelope, seal }) => {
+        const goal = params.brief.goal.trim();
+        const fallbackLine =
+          params.rawText
+            .split("\n")
+            .map((l) => l.trim())
+            .find(Boolean) ?? "Client brief";
+        const rawTitle =
+          goal && goal.toLowerCase() !== "to be confirmed"
+            ? goal
+            : fallbackLine;
+        const title =
+          rawTitle.length > 52 ? `${rawTitle.slice(0, 52).trim()}…` : rawTitle;
+
+        const next = saveToLocalHistory({
+          id: `hist-${Date.now()}`,
+          title,
+          sealCode: seal.seal_code,
+          readinessScore: params.readinessScore,
+          roundCount: params.revisions.length,
+          savedAt: envelope.sealed_at,
+          envelopeJson: JSON.stringify(envelope),
+        });
+        setHistoryEntries(next);
+      })
+      .catch(() => {});
+  };
+
+  const handleCopyVerifyLink = async () => {
+    if (
+      isCopyingLink ||
+      !editableBrief ||
+      revisions.length === 0 ||
+      isViewingOlderRevision
+    ) {
+      return;
+    }
+
+    setIsCopyingLink(true);
+    setImportError(null);
+    try {
+      const { envelope } = await createSealedSnapshotEnvelope({
+        revisions,
+        activeRevisionIndex,
+        brief: editableBrief,
+        questions,
+      });
+      const shareUrl = await buildShareUrl(envelope);
+      await navigator.clipboard.writeText(shareUrl);
+      showToast("Copied zero-server verify link", "success");
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to build shareable verify link.";
+      setImportError(msg);
+      showToast(msg, "error");
+    } finally {
+      setIsCopyingLink(false);
+    }
+  };
+
+  const importSnapshotText = async (
+    rawText: string,
+    sourceLabel: "file" | "verify-link" | "history" = "file"
+  ) => {
     abortControllerRef.current?.abort();
     setIsAnalyzing(false);
     setImportError(null);
     setErrorMsg(null);
 
     try {
-      const parsed = await parseAndVerifySnapshotFile(file);
+      const parsed = await parseAndVerifySnapshotText(rawText);
       const targetIdx = parsed.payload.activeRevisionIndex;
       const targetRev = parsed.payload.revisions[targetIdx];
       const latestSection =
@@ -1169,6 +1336,7 @@ export function VerbaWorkspace() {
       setConfirmDiscard(false);
       setIsComposerExpanded(false);
       setIsReplyComposerOpen(false);
+      setIsHistoryOpen(false);
       setActiveHighlight(null);
       setHoveredSpan(null);
       setReqFilter("All");
@@ -1192,10 +1360,33 @@ export function VerbaWorkspace() {
       );
       showToast(
         parsed.status === "verified"
-          ? `Verified ${parsed.envelope.seal_code}`
+          ? sourceLabel === "verify-link"
+            ? `Verified link ${parsed.envelope.seal_code}`
+            : `Verified ${parsed.envelope.seal_code}`
           : "Integrity seal mismatch detected",
         parsed.status === "verified" ? "success" : "error"
       );
+    } catch (err) {
+      if (sourceLabel === "verify-link") {
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search
+        );
+      }
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to open .verba.json snapshot.";
+      setImportError(msg);
+      showToast(msg, "error");
+    }
+  };
+
+  const importSnapshotFile = async (file: File) => {
+    try {
+      const parsed = await parseAndVerifySnapshotFile(file);
+      await importSnapshotText(JSON.stringify(parsed.envelope), "file");
     } catch (err) {
       const msg =
         err instanceof Error
@@ -1438,7 +1629,7 @@ export function VerbaWorkspace() {
         <div
           aria-live="polite"
           data-testid="verba-drop-overlay"
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#11131D]/20 p-6 backdrop-blur-[6px] dark:bg-black/45"
+          className="no-print pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#11131D]/20 p-6 backdrop-blur-[6px] dark:bg-black/45"
         >
           <div className="verba-glass-light verba-pop-in pointer-events-none flex max-w-md flex-col items-center gap-3 rounded-[28px] px-8 py-7 text-center shadow-2xl">
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#11131D] text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#09090B]">
@@ -1515,6 +1706,78 @@ export function VerbaWorkspace() {
                 <FolderOpen className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
                 Open .verba.json
               </button>
+
+              {historyEntries.length > 0 && (
+                <div className="relative">
+                  <button
+                    ref={historyButtonRef}
+                    type="button"
+                    data-testid="verba-recent-button"
+                    aria-expanded={isHistoryOpen}
+                    onClick={() => setIsHistoryOpen((o) => !o)}
+                    className="verba-glass-pill verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#11131D] hover:bg-white/95 dark:text-[#F8F8FA] dark:hover:bg-[#27272F]"
+                  >
+                    <Clock className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
+                    Recent ({historyEntries.length})
+                  </button>
+
+                  {isHistoryOpen && (
+                    <div
+                      ref={historyPopoverRef}
+                      role="dialog"
+                      aria-label="Recent local briefs"
+                      className="verba-pop-in verba-glass-light absolute right-0 top-full z-40 mt-2 w-[min(340px,calc(100vw-24px))] rounded-[20px] p-3.5 shadow-[0_18px_40px_-10px_rgba(17,19,29,0.28)] dark:shadow-[0_18px_40px_-10px_rgba(0,0,0,0.85)]"
+                    >
+                      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#A1A1AA]">
+                          Local Brief History
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearLocalHistory();
+                            setHistoryEntries([]);
+                            setIsHistoryOpen(false);
+                            showToast("Cleared local brief history", "success");
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-[#9F1239] hover:bg-[#FFF1F2] dark:text-rose-200 dark:hover:bg-rose-500/15"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Clear history
+                        </button>
+                      </div>
+
+                      <ul className="space-y-1.5">
+                        {historyEntries.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                importSnapshotText(item.envelopeJson, "history")
+                              }
+                              className="verba-interactive flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-[14px] border border-black/[0.06] bg-[#FFFFFF] px-3 py-2 text-left hover:border-black/[0.14] hover:bg-[#F6F6F8] dark:border-white/[0.08] dark:bg-[#131317] dark:hover:border-white/[0.18] dark:hover:bg-[#1A1A20]"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-xs font-semibold text-[#11131D] dark:text-[#F8F8FA]">
+                                  {item.title}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1.5 font-mono-telemetry text-[10px] text-[#6B7280] dark:text-[#A1A1AA]">
+                                  <span>{item.sealCode.slice(0, 13)}…</span>
+                                  <span>·</span>
+                                  <span>Rev {item.roundCount}</span>
+                                </div>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-[#F2F3F6] px-2 py-0.5 font-mono-telemetry text-[10px] font-semibold text-[#11131D] dark:bg-[#1A1A20] dark:text-[#F8F8FA]">
+                                {item.readinessScore}%
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <ThemeToggle />
 
@@ -2854,7 +3117,9 @@ export function VerbaWorkspace() {
                       }
                       sealInfo={snapshotIntegrity ?? liveSeal}
                       isSavingSnapshot={isSavingSnapshot}
+                      isCopyingLink={isCopyingLink}
                       onSaveSnapshot={handleSaveSnapshot}
+                      onCopyVerifyLink={handleCopyVerifyLink}
                       onComputeSealForPrint={handleComputeSealForPrint}
                       onSimulateTamper={handleSimulateTamper}
                       onNotify={showToast}
@@ -2935,7 +3200,7 @@ export function VerbaWorkspace() {
           role="status"
           aria-live="polite"
           data-testid="verba-toast"
-          className="pointer-events-none fixed bottom-5 right-5 z-50"
+          className="no-print pointer-events-none fixed bottom-5 right-5 z-50"
         >
           <div className="verba-pop-in verba-glass-obsidian pointer-events-auto inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[#FFFFFF]">
             <span
@@ -2959,10 +3224,11 @@ export function VerbaWorkspace() {
           originalText={analyzedText}
           brief={editableBrief}
           questions={questions}
+          requirements={wasmResult.verification.requirements}
           readiness={liveReadiness ?? wasmResult.readiness}
           verificationSummary={wasmResult.verification.summary}
           revisionLabel={revisionLabel}
-          sealInfo={snapshotIntegrity}
+          sealInfo={snapshotIntegrity ?? liveSeal}
         />
       )}
     </div>

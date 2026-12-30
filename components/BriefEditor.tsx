@@ -14,6 +14,7 @@ import {
   Mail,
   MessageSquare,
   FileCode2,
+  Link2,
   Plus,
   Printer,
   ShieldAlert,
@@ -26,7 +27,6 @@ import {
   formatMarkdownSpec,
   formatWhatsAppExport,
 } from "@/lib/exporters";
-import { VerbaMark } from "@/components/VerbaMark";
 import type {
   DeliverableItem,
   EditableBrief,
@@ -48,7 +48,9 @@ interface BriefEditorProps {
   readOnly?: boolean;
   sealInfo?: SnapshotIntegrityState | null;
   isSavingSnapshot?: boolean;
+  isCopyingLink?: boolean;
   onSaveSnapshot?: () => void;
+  onCopyVerifyLink?: () => void;
   onComputeSealForPrint?: () => Promise<SnapshotIntegrityState | null>;
   onSimulateTamper?: () => void;
   onNotify?: (message: string, tone?: "success" | "warning" | "error") => void;
@@ -65,16 +67,6 @@ interface ClientQuestionsPanelProps {
   readOnly?: boolean;
   onNotify?: (message: string, tone?: "success" | "warning" | "error") => void;
   onChange: (next: EditableQuestion[]) => void;
-}
-
-interface PrintBriefSheetProps {
-  originalText: string;
-  brief: EditableBrief;
-  questions: EditableQuestion[];
-  readiness: ReadinessOutput;
-  verificationSummary: VerificationSummary;
-  revisionLabel?: string;
-  sealInfo?: SnapshotIntegrityState | null;
 }
 
 const SINGLE_FIELDS: Array<{
@@ -116,7 +108,9 @@ export function BriefEditor({
   readOnly = false,
   sealInfo = null,
   isSavingSnapshot = false,
+  isCopyingLink = false,
   onSaveSnapshot,
+  onCopyVerifyLink,
   onComputeSealForPrint,
   onSimulateTamper,
   onNotify,
@@ -401,6 +395,18 @@ export function BriefEditor({
                 <Printer className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
                 Print / PDF
               </button>
+
+              {onCopyVerifyLink && (
+                <button
+                  type="button"
+                  disabled={isCopyingLink}
+                  onClick={onCopyVerifyLink}
+                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3 py-1 text-xs font-medium text-[#11131D] hover:bg-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1A1A20] dark:text-[#E4E4E7] dark:hover:bg-[#27272F]"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
+                  {isCopyingLink ? "Encoding..." : "Copy Verify Link"}
+                </button>
+              )}
 
               {onSaveSnapshot && (
                 <button
@@ -1056,125 +1062,4 @@ export function ClientQuestionsPanel({
   );
 }
 
-export function PrintBriefSheet({
-  originalText,
-  brief,
-  questions,
-  readiness,
-  verificationSummary,
-  revisionLabel,
-  sealInfo = null,
-}: PrintBriefSheetProps) {
-  const openQuestions = questions.filter((q) => !q.answered);
-
-  return (
-    <article className="print-only mx-auto max-w-3xl text-[#11131D]">
-      <header className="mb-5 border-b-2 border-[#11131D] pb-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <VerbaMark size={24} />
-            <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#11131D]">
-              Verba — Verified Project Brief
-            </h1>
-          </div>
-          <span className="font-mono-telemetry text-xs text-[#6B7280]">
-            {revisionLabel ? `${revisionLabel} · ` : ""}Readiness{" "}
-            {readiness.score}% · {verificationSummary.verified_quote_count}/
-            {verificationSummary.total_requirements} quotes verified
-          </span>
-        </div>
-        <p className="mt-1 text-xs text-[#6B7280]">
-          Rust/WASM quote verification · {verificationSummary.downgraded_count}{" "}
-          AI-assumed items downgraded · {readiness.blocking_unknowns} blocking
-          unknowns
-        </p>
-      </header>
-
-      <section className="print-avoid-break mb-5">
-        <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[#11131D]">
-          Original Client Request
-        </h2>
-        <blockquote className="border-l-2 border-[#11131D] pl-3 text-xs leading-relaxed text-[#11131D] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-          {originalText}
-        </blockquote>
-      </section>
-
-      <section className="print-avoid-break mb-5">
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#11131D]">
-          Structured Brief
-        </h2>
-        <table className="w-full border-collapse text-xs">
-          <tbody>
-            {SINGLE_FIELDS.map((field) => {
-              const val = brief[field.key];
-              const unconfirmed = isUnconfirmed(val);
-              return (
-                <tr key={field.key} className="border-b border-[#D4D7DF]">
-                  <th className="w-44 py-2 pr-3 text-left font-semibold align-top text-[#11131D]">
-                    {field.label}
-                  </th>
-                  <td className="py-2 align-top break-words [overflow-wrap:anywhere]">
-                    {unconfirmed ? (
-                      <span className="inline-block rounded-full border border-[#F5A623] bg-[#FEF9EC] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#9A6300]">
-                        To be confirmed
-                      </span>
-                    ) : (
-                      val
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="print-avoid-break mb-5">
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#11131D]">
-          Deliverables Checklist
-        </h2>
-        <ul className="space-y-1 text-xs">
-          {brief.deliverables.map((d) => (
-            <li key={d.id}>
-              {d.checked ? "☑" : "☐"} {d.text}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="print-avoid-break">
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#11131D]">
-          Open Client Clarification Questions ({openQuestions.length})
-        </h2>
-        {openQuestions.length === 0 ? (
-          <p className="text-xs text-[#6B7280]">No open questions remaining.</p>
-        ) : (
-          <ol className="list-decimal space-y-1.5 pl-4 text-xs">
-            {openQuestions.map((q) => (
-              <li key={q.id}>
-                <strong>[{q.tier}]</strong> {q.question}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      {sealInfo && (
-        <footer className="print-avoid-break mt-6 border-t border-[#D4D7DF] pt-3 text-[10px] text-[#6B7280]">
-          <div className="font-semibold text-[#11131D]">
-            Integrity Seal: {sealInfo.sealCode} · Status:{" "}
-            {sealInfo.status === "tampered"
-              ? "TAMPERED — SEAL MISMATCH"
-              : "VERIFIED"}
-          </div>
-          <div className="mt-0.5 font-mono-telemetry break-all">
-            SHA-256: {sealInfo.computedSha256}
-          </div>
-          <div className="mt-0.5">
-            Generated client-side via Verba Rust/WASM
-          </div>
-        </footer>
-      )}
-    </article>
-  );
-}
+export { PrintBriefSheet } from "@/components/PrintBriefSheet";

@@ -719,6 +719,14 @@ html[data-theme="dark"] :is(a, button, input, textarea, select, [tabindex], [rol
 
   .print-only {
     display: block !important;
+    background: #ffffff !important;
+    color: #11131d !important;
+  }
+
+  .print-only * {
+    color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .print-avoid-break {
