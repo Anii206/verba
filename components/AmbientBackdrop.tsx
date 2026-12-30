@@ -63,71 +63,118 @@ export function AmbientBackdrop() {
       data-testid="verba-ambient-backdrop"
       className="verba-ambient-backdrop no-print pointer-events-none fixed inset-0 -z-10 overflow-hidden"
     >
-      {/* 1. Diagonal Gallery Skylight Shafts (Top-Left Only, Fading Before Right Obsidian Card) */}
+      {/* 1. High-Contrast Diagonal Window Skylight Rays (Upper-Left & Center-Left, Fading Before Right Obsidian Card) */}
       <div
         data-testid="verba-skylight-stage"
         className="verba-skylight-stage pointer-events-none absolute inset-0 overflow-hidden"
       >
+        {/* Whisper-soft cool-slate mullion trough 1 */}
         <div
-          className="absolute -top-24 -left-16 h-[520px] w-[150px] origin-top-left"
+          className="absolute -top-28 -left-24 h-[540px] w-[52px] origin-top-left"
           style={{ transform: "skewX(34deg)" }}
         >
           <div
-            data-testid="verba-skylight-beam"
-            className="verba-skylight-beam h-full w-full blur-[36px]"
+            className="h-full w-full blur-[22px]"
             style={{
               background:
-                "linear-gradient(125deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.28) 45%, transparent 78%)",
+                "linear-gradient(122deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.025) 46%, transparent 78%)",
             }}
           />
         </div>
+
+        {/* Skylight Ray 1 */}
         <div
-          className="absolute -top-24 left-[112px] h-[500px] w-[168px] origin-top-left"
+          className="absolute -top-24 -left-12 h-[540px] w-[142px] origin-top-left"
           style={{ transform: "skewX(34deg)" }}
         >
           <div
             data-testid="verba-skylight-beam"
-            className="verba-skylight-beam h-full w-full blur-[36px]"
+            className="verba-skylight-beam h-full w-full blur-[22px]"
             style={{
-              animationDelay: "-6s",
               background:
-                "linear-gradient(125deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.28) 45%, transparent 78%)",
+                "linear-gradient(122deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.52) 44%, transparent 82%)",
             }}
           />
         </div>
+
+        {/* Whisper-soft cool-slate mullion trough 2 */}
         <div
-          className="absolute -top-24 left-[296px] h-[420px] w-[124px] origin-top-left"
+          className="absolute -top-28 left-[58px] h-[540px] w-[48px] origin-top-left"
+          style={{ transform: "skewX(34deg)" }}
+        >
+          <div
+            className="h-full w-full blur-[22px]"
+            style={{
+              background:
+                "linear-gradient(122deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.025) 46%, transparent 78%)",
+            }}
+          />
+        </div>
+
+        {/* Skylight Ray 2 (Primary Center-Left Studio Shaft) */}
+        <div
+          className="absolute -top-24 left-[112px] h-[560px] w-[176px] origin-top-left"
           style={{ transform: "skewX(34deg)" }}
         >
           <div
             data-testid="verba-skylight-beam"
-            className="verba-skylight-beam h-full w-full blur-[36px]"
+            className="verba-skylight-beam h-full w-full blur-[22px]"
             style={{
-              animationDelay: "-12s",
+              animationDelay: "-4.5s",
               background:
-                "linear-gradient(125deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.28) 45%, transparent 78%)",
+                "linear-gradient(122deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.54) 44%, transparent 82%)",
+            }}
+          />
+        </div>
+
+        {/* Whisper-soft cool-slate mullion trough 3 */}
+        <div
+          className="absolute -top-28 left-[256px] h-[480px] w-[44px] origin-top-left"
+          style={{ transform: "skewX(34deg)" }}
+        >
+          <div
+            className="h-full w-full blur-[22px]"
+            style={{
+              background:
+                "linear-gradient(122deg, rgba(15, 23, 42, 0.055) 0%, rgba(15, 23, 42, 0.025) 46%, transparent 78%)",
+            }}
+          />
+        </div>
+
+        {/* Skylight Ray 3 */}
+        <div
+          className="absolute -top-24 left-[300px] h-[440px] w-[132px] origin-top-left"
+          style={{ transform: "skewX(34deg)" }}
+        >
+          <div
+            data-testid="verba-skylight-beam"
+            className="verba-skylight-beam h-full w-full blur-[22px]"
+            style={{
+              animationDelay: "-9s",
+              background:
+                "linear-gradient(122deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.48) 44%, transparent 80%)",
             }}
           />
         </div>
       </div>
 
-      {/* 2. Desktop Fine-Pointer Cursor Daylight Reflection (Pure Neutral White, Behind Content) */}
+      {/* 2. Desktop Fine-Pointer Cursor Studio Spotlight (Pure Neutral White, Behind Content) */}
       <div
         data-testid="verba-cursor-daylight"
         className="verba-cursor-daylight pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(360px circle at var(--mx, -400px) var(--my, -400px), rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.16) 42%, transparent 72%)",
+            "radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.28) 42%, transparent 72%)",
         }}
       />
 
-      {/* 3. Crisp 64x64 Architectural Drafting Grid + 256px Crosshair Registration Marks */}
+      {/* 3. Visible 64x64 Architectural Drafting Grid + 192px Margin Registration Crosshairs */}
       <div className="verba-draft-vignette absolute inset-0">
         <div
           className="absolute inset-0"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(17, 19, 29, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 19, 29, 0.045) 1px, transparent 1px)",
+              "linear-gradient(to right, rgba(17, 19, 29, 0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 19, 29, 0.085) 1px, transparent 1px)",
             backgroundSize: "64px 64px",
           }}
         />
@@ -135,13 +182,13 @@ export function AmbientBackdrop() {
           <defs>
             <pattern
               id="verba-crosshairs"
-              width="256"
-              height="256"
+              width="192"
+              height="192"
               patternUnits="userSpaceOnUse"
             >
               <path
-                d="M128 123.5v9M123.5 128h9"
-                stroke="rgba(17, 19, 29, 0.14)"
+                d="M96 90.5v11M90.5 96h11"
+                stroke="rgba(17, 19, 29, 0.22)"
                 strokeWidth="1"
                 fill="none"
               />
@@ -151,7 +198,7 @@ export function AmbientBackdrop() {
         </svg>
       </div>
 
-      {/* 4. Sweeping Monochrome Vector Contours + Traveling Specular Light Glints */}
+      {/* 4. Sweeping Monochrome Vector Contours + 3 Bright Traveling Light Pulses */}
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
@@ -159,8 +206,8 @@ export function AmbientBackdrop() {
       >
         <g
           fill="none"
-          stroke="rgba(17, 19, 29, 0.065)"
-          strokeWidth="1"
+          stroke="rgba(17, 19, 29, 0.13)"
+          strokeWidth="1.25"
           strokeLinecap="round"
         >
           <path d="M-120 210 C 180 60, 440 280, 680 90 S 1120 -40, 1520 120" />
@@ -170,12 +217,24 @@ export function AmbientBackdrop() {
         <path
           data-testid="verba-contour-glint"
           className="verba-contour-glint"
-          d="M-120 256 C 195 106, 455 326, 695 136 S 1135 6, 1535 166"
+          d="M-120 210 C 180 60, 440 280, 680 90 S 1120 -40, 1520 120"
           fill="none"
-          stroke="rgba(255, 255, 255, 0.92)"
-          strokeWidth="1.5"
+          stroke="#FFFFFF"
+          strokeWidth="2.5"
           strokeLinecap="round"
-          strokeDasharray="140 1200"
+          strokeDasharray="160 900"
+          style={{ animationDuration: "11s" }}
+        />
+        <path
+          data-testid="verba-contour-glint"
+          className="verba-contour-glint"
+          d="M-120 302 C 210 152, 470 372, 710 182 S 1150 52, 1550 212"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="160 900"
+          style={{ animationDuration: "13.5s", animationDelay: "-5s" }}
         />
       </svg>
 
@@ -186,39 +245,40 @@ export function AmbientBackdrop() {
       >
         <g
           fill="none"
-          stroke="rgba(17, 19, 29, 0.065)"
-          strokeWidth="1"
+          stroke="rgba(17, 19, 29, 0.13)"
+          strokeWidth="1.25"
           strokeLinecap="round"
         >
-          <path d="M 380 940 C 640 760, 920 820, 1140 610 S 1420 430, 1600 520" />
-          <path d="M 420 980 C 675 805, 955 865, 1175 655 S 1455 475, 1635 565" />
-          <path d="M 460 1020 C 710 850, 990 910, 1210 700 S 1490 520, 1670 610" />
+          <path d="M 140 930 C 460 720, 860 800, 1140 590 S 1420 420, 1600 510" />
+          <path d="M 185 975 C 500 768, 900 848, 1180 638 S 1460 468, 1640 558" />
+          <path d="M 230 1020 C 540 816, 940 896, 1220 686 S 1500 516, 1680 606" />
         </g>
         <path
           data-testid="verba-contour-glint"
           className="verba-contour-glint"
-          d="M 380 940 C 640 760, 920 820, 1140 610 S 1420 430, 1600 520"
+          d="M 140 930 C 460 720, 860 800, 1140 590 S 1420 420, 1600 510"
           fill="none"
-          stroke="rgba(255, 255, 255, 0.92)"
-          strokeWidth="1.5"
+          stroke="#FFFFFF"
+          strokeWidth="2.5"
           strokeLinecap="round"
-          strokeDasharray="140 1200"
-          style={{ animationDelay: "-7s" }}
+          strokeDasharray="160 900"
+          style={{ animationDuration: "12s", animationDelay: "-3s" }}
         />
       </svg>
 
-      {/* 5. Desktop Fine-Pointer Cursor-Illuminated Monochrome Drafting Layer */}
+      {/* 5. Desktop Fine-Pointer High-Clarity Cursor-Illuminated Monochrome Drafting Layer */}
       <div
+        data-testid="verba-cursor-grid"
         className="verba-cursor-grid absolute inset-0"
         style={{
           backgroundImage:
-            "linear-gradient(to right, rgba(17, 19, 29, 0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 19, 29, 0.13) 1px, transparent 1px), radial-gradient(rgba(17, 19, 29, 0.24) 1.25px, transparent 1.25px)",
+            "linear-gradient(to right, rgba(17, 19, 29, 0.24) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 19, 29, 0.24) 1px, transparent 1px), radial-gradient(rgba(17, 19, 29, 0.34) 1.5px, transparent 1.5px)",
           backgroundSize: "64px 64px, 64px 64px, 64px 64px",
           backgroundPosition: "0 0, 0 0, -0.5px -0.5px",
           WebkitMaskImage:
-            "radial-gradient(280px circle at var(--mx, -400px) var(--my, -400px), #000000 0%, transparent 72%)",
+            "radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), #000000 0%, transparent 72%)",
           maskImage:
-            "radial-gradient(280px circle at var(--mx, -400px) var(--my, -400px), #000000 0%, transparent 72%)",
+            "radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), #000000 0%, transparent 72%)",
         }}
       />
 
