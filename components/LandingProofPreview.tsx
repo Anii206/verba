@@ -28,17 +28,17 @@ const SAMPLE_PREVIEW_PRESETS: Record<string, SamplePreviewPreset> = {
       {
         tone: "confirmed",
         label: "₹45,000 budget",
-        detail: "verbatim span [24:28]",
+        detail: "Confirmed from message",
       },
       {
         tone: "vague",
         label: "“modern clean”",
-        detail: "flagged vague term",
+        detail: "Vague — asks client",
       },
       {
         tone: "blocked",
         label: "$18,000",
-        detail: "ungrounded claim blocked",
+        detail: "Made-up detail blocked",
       },
     ],
   },
@@ -51,17 +51,17 @@ const SAMPLE_PREVIEW_PRESETS: Record<string, SamplePreviewPreset> = {
       {
         tone: "confirmed",
         label: "Airbnb booking flow",
-        detail: "verbatim span [87:107]",
+        detail: "Confirmed from message",
       },
       {
         tone: "vague",
         label: "“modern, clean, ASAP”",
-        detail: "10 vague terms flagged",
+        detail: "Vague — asks client",
       },
       {
         tone: "blocked",
         label: "Fixed 2-week launch",
-        detail: "ungrounded claim blocked",
+        detail: "Made-up detail blocked",
       },
     ],
   },
@@ -74,17 +74,17 @@ const SAMPLE_PREVIEW_PRESETS: Record<string, SamplePreviewPreset> = {
       {
         tone: "confirmed",
         label: "Stripe recurring billing",
-        detail: "verbatim span [103:138]",
+        detail: "Confirmed from message",
       },
       {
         tone: "vague",
         label: "“quickly, clean and fast”",
-        detail: "5 vague terms flagged",
+        detail: "Vague — asks client",
       },
       {
         tone: "blocked",
         label: "SOC 2 audit included",
-        detail: "ungrounded claim blocked",
+        detail: "Made-up detail blocked",
       },
     ],
   },
@@ -97,17 +97,17 @@ const SAMPLE_PREVIEW_PRESETS: Record<string, SamplePreviewPreset> = {
       {
         tone: "confirmed",
         label: "Shopify checkout",
-        detail: "verbatim span [166:193]",
+        detail: "Confirmed from message",
       },
       {
         tone: "vague",
         label: "“affordable, nice, modern”",
-        detail: "6 vague terms flagged",
+        detail: "Vague — asks client",
       },
       {
         tone: "blocked",
         label: "Full blog CMS migration",
-        detail: "ungrounded claim blocked",
+        detail: "Made-up detail blocked",
       },
     ],
   },
@@ -160,7 +160,7 @@ export function LandingProofPreview({
 
   const activeScore = isLiveTyping ? liveReadinessScore : preset.readiness;
   const activeSourceLabel = isLiveTyping
-    ? "Live Local Rust Pre-Scan"
+    ? "Instant Local Check"
     : preset.sourceLabel;
   const activeExcerpt = isLiveTyping ? liveExcerpt : preset.excerpt;
 
@@ -169,18 +169,18 @@ export function LandingProofPreview({
       ? [
           {
             tone: "confirmed",
-            label: `${trimmedInput.length.toLocaleString()} chars scanned`,
-            detail: "local Rust/WASM",
+            label: `${trimmedInput.length.toLocaleString()} chars checked`,
+            detail: "Confirmed from message",
           },
           {
             tone: preflightScan.vague_count > 0 ? "vague" : "confirmed",
-            label: `${preflightScan.vague_count} vague ${
+            label: `${preflightScan.vague_count} unclear ${
               preflightScan.vague_count === 1 ? "phrase" : "phrases"
             }`,
             detail:
               preflightScan.vague_count > 0
-                ? "clarifications queued"
-                : "zero ambiguity",
+                ? "Vague — asks client"
+                : "Clear & specific",
           },
           {
             tone: preflightScan.contradiction_count > 0 ? "blocked" : "confirmed",
@@ -189,11 +189,11 @@ export function LandingProofPreview({
                 ? `${preflightScan.contradiction_count} ${preflightScan.conflict_categories.join(
                     " & "
                   )} conflict`
-                : "Ungrounded claims",
+                : "Fake AI claims",
             detail:
               preflightScan.contradiction_count > 0
-                ? "flagged before API call"
-                : "auto-downgraded",
+                ? "Conflict flagged early"
+                : "Made-up detail blocked",
           },
         ]
       : preset.rows;
@@ -214,7 +214,7 @@ export function LandingProofPreview({
         <div className="flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.08] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FFFFFF]">
             <Sparkles className="h-3 w-3 text-[#F5A623]" />
-            <span>LIVE ENGINE PREVIEW</span>
+            <span>WHAT YOU GET</span>
           </div>
 
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.08] px-3 py-1 font-mono-telemetry text-xs font-semibold text-[#FFFFFF]">
@@ -305,10 +305,10 @@ export function LandingProofPreview({
       <div className="verba-glass-light verba-enter verba-delay-3 relative z-10 mx-5 -mt-5 flex items-center justify-between gap-4 rounded-[24px] p-5 transition-transform duration-200 hover:-translate-y-[2px]">
         <div className="min-w-0">
           <div className="text-[15px] font-semibold tracking-[-0.01em] text-[#11131D] dark:text-[#F8F8FA]">
-            Quote-Verified Brief
+            Ready to Share & Confirm
           </div>
           <div className="mt-0.5 truncate font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
-            SHA-256 · VRB-9F2A... · Zero server storage
+            Every fact linked to exact quotes · Tamper-proof
           </div>
         </div>
 

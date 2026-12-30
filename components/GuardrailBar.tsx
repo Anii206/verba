@@ -126,11 +126,11 @@ export function GuardrailBar({
         <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
           <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.13] bg-white/[0.08] px-3 py-1 text-xs font-semibold text-[#FFFFFF]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#F5A623]" />
-            Rust/WASM Guardrail
+            Brief Readiness
           </span>
 
           <span
-            title={`${readiness.tbc_fields} TBC brief fields · ${readiness.blocking_unknowns} blocking unknowns`}
+            title={`${readiness.tbc_fields} fields missing · ${readiness.blocking_unknowns} blocking questions`}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 font-mono-telemetry text-xs font-semibold ${readinessChipStyle(
               readiness.score
             )}`}
@@ -162,7 +162,7 @@ export function GuardrailBar({
                 className="verba-ring-progress"
               />
             </svg>
-            Readiness {animatedScore}%
+            {animatedScore}% Ready
           </span>
 
           <span
@@ -188,14 +188,14 @@ export function GuardrailBar({
 
           {contradictions.count > 0 && (
             <span
-              title={`${contradictions.count} internal ${
-                contradictions.count === 1 ? "contradiction" : "contradictions"
-              } flagged`}
+              title={`${contradictions.count} ${
+                contradictions.count === 1 ? "conflict" : "conflicts"
+              } found in message`}
               className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#FB7185]/40 bg-[#FB7185]/15 px-2.5 py-1 text-xs font-semibold text-[#FFF1F2]"
             >
               <GitCompareArrows className="h-3.5 w-3.5 text-[#FB7185]" />
               {contradictions.count}{" "}
-              {contradictions.count === 1 ? "conflict" : "conflicts"}
+              {contradictions.count === 1 ? "Conflict" : "Conflicts"}
             </span>
           )}
         </div>
@@ -222,12 +222,12 @@ export function GuardrailBar({
               <strong className="font-mono-telemetry font-semibold">
                 {summary.verified_quote_count}/{summary.total_requirements}
               </strong>{" "}
-              <span className="text-[#9CA3AF]">verified</span>
+              <span className="text-[#9CA3AF]">Confirmed</span>
             </span>
 
             <span
-              title={`${vagueScan.count} vague ${
-                vagueScan.count === 1 ? "term" : "terms"
+              title={`${vagueScan.count} unclear ${
+                vagueScan.count === 1 ? "phrase" : "phrases"
               } flagged`}
               className="inline-flex items-center gap-1.5 whitespace-nowrap text-[#FFFFFF]"
             >
@@ -235,13 +235,13 @@ export function GuardrailBar({
               <strong className="font-mono-telemetry font-semibold">
                 {vagueScan.count}
               </strong>{" "}
-              <span className="text-[#9CA3AF]">vague</span>
+              <span className="text-[#9CA3AF]">Missing</span>
             </span>
 
             <span
-              title={`${summary.downgraded_count} AI-assumed ${
-                summary.downgraded_count === 1 ? "item" : "items"
-              } downgraded`}
+              title={`${summary.downgraded_count} unverified ${
+                summary.downgraded_count === 1 ? "claim" : "claims"
+              } held back`}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap ${
                 summary.downgraded_count > 0
                   ? "font-semibold text-[#FFF1F2]"
@@ -258,17 +258,18 @@ export function GuardrailBar({
               <strong className="font-mono-telemetry font-semibold text-[#FFFFFF]">
                 {summary.downgraded_count}
               </strong>{" "}
-              downgraded
+              Blocked
             </span>
           </div>
 
           <button
             type="button"
             onClick={onOpenAuditDrawer}
+            aria-label="Open Proof and Integrity Checks"
             className="verba-interactive inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#11131D] hover:bg-[#F2F3F6] active:scale-[0.985] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
           >
             <ClipboardList className="h-3.5 w-3.5 text-[#11131D] dark:text-[#09090B]" />
-            Audit Log
+            Proof &amp; Checks
           </button>
         </div>
       </div>

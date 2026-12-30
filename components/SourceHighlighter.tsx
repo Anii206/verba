@@ -306,20 +306,21 @@ export function SourceHighlighter({
       className="verba-sheet relative flex flex-col overflow-hidden rounded-[24px]"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-4 dark:border-white/[0.08] dark:bg-[#131317] sm:px-7">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-[#11131D] dark:text-[#F8F8FA]" />
-          <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
-            Original Message
-          </h2>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 shrink-0 text-[#11131D] dark:text-[#F8F8FA]" />
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
+              Client&apos;s Original Message
+            </h2>
+          </div>
+          <p className="mt-0.5 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
+            Click any highlighted quote or item on the right to jump straight to the client&apos;s exact words.
+          </p>
         </div>
-        {activeHighlight ? (
+        {activeHighlight && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#11131D] px-3 py-0.5 font-mono-telemetry text-xs font-medium text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#09090B]">
             <Quote className="h-3 w-3 text-[#F5A623]" />
-            Focused [{activeHighlight.span[0]}:{activeHighlight.span[1]}]
-          </span>
-        ) : (
-          <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-            Click any highlight or vague phrase
+            Exact Quote [{activeHighlight.span[0]}:{activeHighlight.span[1]}]
           </span>
         )}
       </header>
@@ -519,11 +520,15 @@ export function SourceHighlighter({
       <footer className="flex flex-wrap items-center gap-4 border-t border-black/[0.06] bg-[#F6F6F8] px-6 py-3 text-xs text-[#6B7280] dark:border-white/[0.08] dark:bg-[#0E0E12] dark:text-[#A1A1AA] sm:px-7">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
-          Verified quote
+          Exact Quote
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[#F5A623]" />
-          Vague phrase
+          Unclear / Vague
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+          Conflict
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[#11131D] dark:bg-[#FFFFFF]" />

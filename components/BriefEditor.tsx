@@ -125,10 +125,15 @@ export function BriefEditor({
     null
   );
   const [copiedSeal, setCopiedSeal] = useState(false);
+  const [userEditedKeys, setUserEditedKeys] = useState<Record<string, boolean>>({});
   const previewToggleRef = useRef<HTMLButtonElement | null>(null);
   const previewPanelRef = useRef<HTMLDivElement | null>(null);
   const sealButtonRef = useRef<HTMLButtonElement | null>(null);
   const sealPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setUserEditedKeys({});
+  }, [verificationSummary]);
 
   // Close export preview on Escape and restore focus if focus was inside preview
   useEffect(() => {
@@ -213,6 +218,10 @@ export function BriefEditor({
     key: keyof Omit<EditableBrief, "deliverables">,
     value: string
   ) => {
+    setUserEditedKeys((prev) => ({
+      ...prev,
+      [key]: !isUnconfirmed(value),
+    }));
     onChange({
       ...brief,
       [key]: value,
@@ -316,23 +325,23 @@ export function BriefEditor({
             Verified Project Brief
           </h2>
           <p className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-            Inline-editable · Unstated fields remain{" "}
-            <span className="font-medium text-[#9A6300] dark:text-amber-200">To be confirmed</span>
+            Click any field to edit · Unclear items stay marked{" "}
+            <span className="font-medium text-[#9A6300] dark:text-amber-200">Needs confirmation</span>
           </p>
         </div>
 
-        {/* Grouped Action Toolbar: Share Reply | Document & Integrity */}
+        {/* Grouped Action Toolbar: Ready-to-Send Reply | Save & Export */}
         <div className="flex flex-wrap items-end justify-between gap-4 border-t border-black/[0.06] pt-3.5 dark:border-white/[0.08] sm:flex-nowrap">
-          {/* Group 1: Share Reply */}
+          {/* Group 1: Ready-to-Send Reply */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9CA3AF] dark:text-[#71717A]">
-              Share Reply
+              Ready-to-Send Reply
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: "whatsapp", label: "WhatsApp", icon: MessageSquare },
-                  { id: "email", label: "Email", icon: Mail },
+                  { id: "whatsapp", label: "Copy for WhatsApp", icon: MessageSquare },
+                  { id: "email", label: "Copy Email", icon: Mail },
                 ] as const
               ).map(({ id, label, icon: Icon }) => {
                 const copied = copiedChannel === id;
@@ -381,10 +390,10 @@ export function BriefEditor({
             className="hidden h-9 w-px shrink-0 self-center bg-black/[0.06] dark:bg-white/[0.08] sm:block"
           />
 
-          {/* Group 2: Document & Integrity */}
+          {/* Group 2: Save & Export */}
           <div className="flex flex-col gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9CA3AF] dark:text-[#71717A]">
-              Document &amp; Integrity
+              Save &amp; Export
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -416,7 +425,7 @@ export function BriefEditor({
                   className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3.5 py-1 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1E2233] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
                 >
                   <Download className="h-3.5 w-3.5 text-[#F5A623]" />
-                  {isSavingSnapshot ? "Sealing..." : "Save .verba.json"}
+                  {isSavingSnapshot ? "Sealing..." : "Save Brief File"}
                 </button>
               )}
 
@@ -428,11 +437,11 @@ export function BriefEditor({
                     data-testid="verba-seal-button"
                     aria-expanded={isSealPopoverOpen}
                     onClick={() => setIsSealPopoverOpen((o) => !o)}
-                    title={`Inspect SHA-256 seal (${sealInfo.sealCode})`}
+                    title={`Inspect tamper-proof SHA-256 seal (${sealInfo.sealCode})`}
                     className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3 py-1 font-mono-telemetry text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
                   >
                     <Lock className="h-3 w-3 text-[#F5A623]" />
-                    {sealInfo.sealCode}
+                    Tamper-Proof Seal · {sealInfo.sealCode}
                   </button>
 
                   {isSealPopoverOpen && (
@@ -465,32 +474,39 @@ export function BriefEditor({
                         {sealInfo.computedSha256}
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={handleCopySealHash}
-                          className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3 py-1 text-[11px] font-semibold text-[#11131D] hover:bg-[#E5E7EB] dark:bg-[#1A1A20] dark:text-[#E4E4E7] dark:hover:bg-[#27272F]"
-                        >
-                          {copiedSeal ? (
-                            <Check className="h-3 w-3 text-[#16A34A] dark:text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          {copiedSeal ? "Copied SHA-256" : "Copy SHA-256"}
-                        </button>
-
-                        {onSimulateTamper && (
+                      <div className="mt-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              setIsSealPopoverOpen(false);
-                              onSimulateTamper();
-                            }}
-                            className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3 py-1 text-[11px] font-semibold text-[#9F1239] hover:bg-[#FFE4E6] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
+                            onClick={handleCopySealHash}
+                            className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3 py-1 text-[11px] font-semibold text-[#11131D] hover:bg-[#E5E7EB] dark:bg-[#1A1A20] dark:text-[#E4E4E7] dark:hover:bg-[#27272F]"
                           >
-                            <ShieldAlert className="h-3 w-3 text-[#E11D48] dark:text-rose-400" />
-                            Simulate 1-Byte Tamper
+                            {copiedSeal ? (
+                              <Check className="h-3 w-3 text-[#16A34A] dark:text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            {copiedSeal ? "Copied SHA-256" : "Copy SHA-256"}
                           </button>
+
+                          {onSimulateTamper && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsSealPopoverOpen(false);
+                                onSimulateTamper();
+                              }}
+                              className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3 py-1 text-[11px] font-semibold text-[#9F1239] hover:bg-[#FFE4E6] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
+                            >
+                              <ShieldAlert className="h-3 w-3 text-[#E11D48] dark:text-rose-400" />
+                              Test Tamper Alert (Change 1 Character)
+                            </button>
+                          )}
+                        </div>
+                        {onSimulateTamper && (
+                          <p className="text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
+                            Proves that editing even 1 character breaks the seal.
+                          </p>
                         )}
                       </div>
                     </div>
@@ -599,7 +615,7 @@ export function BriefEditor({
                       className="verba-pop-in inline-flex items-center gap-1 rounded-full bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6300] dark:bg-amber-500/15 dark:text-amber-200"
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-[#F5A623]" aria-hidden="true" />
-                      To be confirmed
+                      Needs confirmation
                     </span>
                   ) : (
                     <span
@@ -607,7 +623,7 @@ export function BriefEditor({
                       className="verba-pop-in inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-semibold text-[#065F46] dark:bg-emerald-500/15 dark:text-emerald-200"
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A] dark:bg-emerald-400" aria-hidden="true" />
-                      Confirmed
+                      {userEditedKeys[field.key] ? "Confirmed by you" : "Confirmed"}
                     </span>
                   )}
                 </div>
@@ -695,7 +711,7 @@ export function BriefEditor({
 
                   {unconfirmed && (
                     <span className="shrink-0 rounded-full bg-[#FEF9EC] px-2 py-0.5 text-[10px] font-semibold text-[#9A6300] dark:bg-amber-500/15 dark:text-amber-200">
-                      To be confirmed
+                      Needs confirmation
                     </span>
                   )}
 
@@ -862,7 +878,7 @@ export function ClientQuestionsPanel({
         <div className="flex items-center gap-2">
           <HelpCircle className="h-4 w-4 text-[#11131D] dark:text-[#F8F8FA]" />
           <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
-            Client Questions ({unansweredCount} open)
+            Needs Client Confirmation ({unansweredCount} open)
           </h2>
         </div>
 

@@ -129,7 +129,7 @@ export function GuardrailAuditDrawer({
       className="verba-scrim-in fixed inset-0 z-50 flex items-end justify-end bg-[#11131D]/65 backdrop-blur-[10px] dark:bg-[#000000]/75 sm:items-stretch"
       role="dialog"
       aria-modal="true"
-      aria-label="Rust/WASM Guardrail Audit Log"
+      aria-label="Proof and Integrity Checks"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -152,7 +152,7 @@ export function GuardrailAuditDrawer({
               ref={closeButtonRef}
               type="button"
               onClick={onClose}
-              aria-label="Close audit log"
+              aria-label="Close proof and checks"
               className="group verba-interactive inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F2F3F6] text-[#11131D] hover:scale-105 hover:bg-[#E5E7EB] active:scale-95 dark:bg-[#1A1A20] dark:text-[#F8F8FA] dark:hover:bg-[#27272F]"
             >
               <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
@@ -163,11 +163,11 @@ export function GuardrailAuditDrawer({
             <div className="inline-flex items-center justify-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#11131D] dark:text-[#F8F8FA]" />
               <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
-                Rust/WASM Guardrail Audit Log
+                Proof &amp; Integrity Checks
               </h2>
             </div>
-            <p className="mt-0.5 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-              Deterministic client-side quote &amp; readiness verification trace
+            <p className="mt-1 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
+              Every claim is checked locally in your browser against the client&apos;s exact words so AI can&apos;t invent prices, dates, or features.
             </p>
           </div>
         </header>
@@ -367,12 +367,10 @@ export function GuardrailAuditDrawer({
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D] dark:text-[#F8F8FA]">
                   <FlaskConical className="h-3.5 w-3.5 text-[#F5A623]" />
-                  Adversarial Hallucination Benchmark
+                  Live Hallucination Test (3 Fake Claims)
                 </div>
                 <p className="mt-1 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-                  Injects 3 realistic AI fabrications (invented budget,
-                  fabricated deadline, unrequested mobile apps) into a cloned
-                  payload and verifies them locally in compiled{" "}
+                  Injects a fake price to prove Verba catches &amp; blocks it automatically — alongside a fabricated deadline and unrequested mobile apps in{" "}
                   <code className="font-mono-telemetry text-[11px] text-[#11131D] dark:text-[#F8F8FA]">
                     verba-core.wasm
                   </code>
@@ -389,12 +387,12 @@ export function GuardrailAuditDrawer({
                 {isTesting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Benchmarking...
+                    Testing...
                   </>
                 ) : (
                   <>
                     <FlaskConical className="h-3.5 w-3.5 text-[#F5A623]" />
-                    Run 3-Attack Hallucination Benchmark
+                    Test Fake AI Claim ($18,000)
                   </>
                 )}
               </button>
@@ -498,7 +496,7 @@ export function GuardrailAuditDrawer({
                   className="verba-interactive inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2 text-xs font-semibold text-[#9F1239] hover:bg-[#FFE4E6] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
                 >
                   <ShieldAlert className="h-3.5 w-3.5 text-[#E11D48] dark:text-rose-400" />
-                  Simulate 1-Byte Tamper
+                  Test Tamper Alert
                 </button>
               </div>
             </section>

@@ -118,21 +118,21 @@ function VerificationProgressHud({
   const steps = [
     {
       id: 1 as const,
-      title: "Rust/WASM local pre-scan",
+      title: "Scanning message locally",
       detail: preScanBadge,
       done: true,
       active: false,
     },
     {
       id: 2 as const,
-      title: "Extracting structured brief",
+      title: "Organizing confirmed scope & questions",
       detail: label,
       done: stage > 2,
       active: stage === 1 || stage === 2,
     },
     {
       id: 3 as const,
-      title: "Verifying verbatim quotes & sealing SHA-256",
+      title: "Checking quotes & locking brief seal",
       detail: stage >= 3 ? "Running locally" : "Queued",
       done: false,
       active: stage === 3,
@@ -1684,8 +1684,8 @@ export function VerbaWorkspace() {
               <span
                 title={
                   isWasmReady
-                    ? "Local Rust/WebAssembly verification core is warmed and ready"
-                    : "Initializing local Rust/WebAssembly verification core"
+                    ? "verba-core.wasm · Zero server storage"
+                    : "Initializing local Rust/WASM engine · Zero server storage"
                 }
                 className="verba-glass-pill inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 font-mono-telemetry text-[11px] font-medium text-[#6B7280] dark:text-[#A1A1AA]"
               >
@@ -1695,16 +1695,17 @@ export function VerbaWorkspace() {
                     isWasmReady ? "bg-[#22C55E] verba-live-dot" : "bg-[#F5A623]"
                   }`}
                 />
-                <span>verba-core.wasm</span>
+                <span>Private · Runs Locally</span>
               </span>
 
               <button
                 type="button"
+                title="Open & verify a saved .verba.json brief"
                 onClick={() => fileInputRef.current?.click()}
                 className="verba-glass-pill verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[#11131D] hover:bg-white/95 dark:text-[#F8F8FA] dark:hover:bg-[#27272F]"
               >
                 <FolderOpen className="h-3.5 w-3.5 text-[#6B7280] dark:text-[#A1A1AA]" />
-                Open .verba.json
+                Open Saved Brief
               </button>
 
               {historyEntries.length > 0 && (
@@ -1789,7 +1790,7 @@ export function VerbaWorkspace() {
                     className="verba-interactive inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
                   >
                     <MessageSquarePlus className="h-3.5 w-3.5 text-[#F5A623]" />
-                    + Client Reply
+                    + Paste Client&apos;s Reply
                   </button>
                   {confirmDiscard ? (
                     <div className="verba-fade-in flex min-h-[36px] items-center gap-2 rounded-full bg-[#FFF1F2] px-3.5 py-1 text-xs dark:border dark:border-rose-500/30 dark:bg-rose-500/15">
@@ -1845,13 +1846,16 @@ export function VerbaWorkspace() {
               >
                 <h2 className="text-[1.85rem] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[2.35rem]">
                   <span className="block text-[#11131D] dark:text-[#FFFFFF]">
-                    Turn messy client messages
+                    Turn messy client chats
                   </span>
                   <span className="block font-normal text-[#9CA3AF] dark:text-[#71717A]">
-                    into deterministic, quote-verified
+                    into clear, quote-backed
                   </span>
                   <span className="block text-[#11131D] dark:text-[#FFFFFF]">project briefs.</span>
                 </h2>
+                <p className="mt-3 max-w-[520px] text-[15px] leading-relaxed text-[#6B7280] dark:text-[#A1A1AA]">
+                  Paste a WhatsApp message or email. Verba pulls out confirmed details, flags missing info, and writes your follow-up questions — without inventing facts.
+                </p>
               </section>
 
               <section
@@ -1863,7 +1867,7 @@ export function VerbaWorkspace() {
                     htmlFor="client-message-input"
                     className="text-xs font-medium text-[#6B7280] dark:text-[#A1A1AA]"
                   >
-                    Client message
+                    Paste client message
                   </label>
 
                   <span className="font-mono-telemetry text-xs text-[#9CA3AF] dark:text-[#71717A]">
@@ -1888,14 +1892,14 @@ export function VerbaWorkspace() {
                       handleAnalyze();
                     }
                   }}
-                  placeholder="Paste a WhatsApp message, email, or messy project note here..."
+                  placeholder="Paste a WhatsApp chat, email, or rough project note — or click any example below to try instantly..."
                   className="verba-scroll verba-interactive min-h-[148px] w-full rounded-[18px] border border-[#11131D]/[0.08] bg-white/75 p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none dark:border-white/[0.08] dark:bg-[#121216] dark:text-[#F8F8FA] dark:placeholder:text-[#71717A] dark:focus:border-white/50 dark:focus:bg-[#16161B] sm:p-5"
                 />
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-                      Stateless · Local Rust/WASM
+                      Nothing saved on servers · Checked locally
                     </span>
 
                     <button
@@ -1942,7 +1946,7 @@ export function VerbaWorkspace() {
                       onClick={() => handleAnalyze()}
                       className="group verba-cta-primary verba-interactive inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold hover:-translate-y-[1px] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <span>Verify &amp; Extract Brief</span>
+                      <span>Create Brief</span>
                       <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
                     </button>
                   </div>
@@ -1976,7 +1980,7 @@ export function VerbaWorkspace() {
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-[#FFFFFF]">
-                        Local Rust Pre-Scan
+                        Instant Check
                       </span>
                       <span className="text-[#6B7280]" aria-hidden="true">
                         ·
@@ -1988,7 +1992,7 @@ export function VerbaWorkspace() {
                             aria-hidden="true"
                             className="h-2 w-2 rounded-full bg-[#22C55E]"
                           />
-                          No vague phrases or conflicts detected
+                          Clear message — ready to organize
                         </span>
                       ) : (
                         <>
@@ -1998,7 +2002,7 @@ export function VerbaWorkspace() {
                                 aria-hidden="true"
                                 className="h-2 w-2 rounded-full bg-[#F5A623]"
                               />
-                              {preflightState.scan.vague_count} vague{" "}
+                              Found {preflightState.scan.vague_count} vague{" "}
                               {preflightState.scan.vague_count === 1
                                 ? "phrase"
                                 : "phrases"}
@@ -2019,6 +2023,7 @@ export function VerbaWorkspace() {
                                 : "conflicts"}
                             </span>
                           )}
+                          <span className="text-[#D1D5DB]">— ready to organize</span>
                         </>
                       )}
                     </div>
@@ -2035,7 +2040,7 @@ export function VerbaWorkspace() {
                 className="verba-enter verba-delay-3 mt-7"
               >
                 <h3 className="mb-3.5 text-sm font-medium text-[#6B7280] dark:text-[#A1A1AA]">
-                  Try a sample
+                  Or click a real example to try it live
                 </h3>
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   {SAMPLE_REQUESTS.map((sample) => {
@@ -2153,7 +2158,7 @@ export function VerbaWorkspace() {
                   htmlFor="client-message-input"
                   className="text-xs font-medium text-[#6B7280] dark:text-[#A1A1AA]"
                 >
-                  Client message
+                  Paste client message
                 </label>
 
                 <div className="flex items-center gap-3">
@@ -2189,7 +2194,7 @@ export function VerbaWorkspace() {
                     handleAnalyze();
                   }
                 }}
-                placeholder="Paste a WhatsApp message, email, or messy project note here..."
+                placeholder="Paste a WhatsApp chat, email, or rough project note — or click any example below to try instantly..."
                 className="verba-scroll verba-interactive min-h-[148px] w-full rounded-[18px] border border-[#11131D]/[0.08] bg-white/75 p-4 text-[15px] leading-relaxed text-[#11131D] placeholder:text-[#9CA3AF] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none dark:border-white/[0.08] dark:bg-[#121216] dark:text-[#F8F8FA] dark:placeholder:text-[#71717A] dark:focus:border-white/50 dark:focus:bg-[#16161B] sm:p-5"
               />
 
@@ -2197,7 +2202,7 @@ export function VerbaWorkspace() {
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-                    Stateless · Local Rust/WASM
+                    Nothing saved on servers · Checked locally
                   </span>
 
                   <button
@@ -2251,7 +2256,7 @@ export function VerbaWorkspace() {
                       </>
                     ) : (
                       <>
-                        <span>Verify &amp; Extract Brief</span>
+                        <span>Create Brief</span>
                         <ArrowUpRight className="h-4 w-4" />
                       </>
                     )}
@@ -2356,11 +2361,10 @@ export function VerbaWorkspace() {
                 01
               </span>
               <h3 className="mt-3.5 text-sm font-semibold text-[#11131D] dark:text-[#F8F8FA]">
-                Paste raw request
+                Paste any messy chat
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280] dark:text-[#A1A1AA]">
-                Drop in any WhatsApp chat, email, or note—pre-scanned locally
-                before any API call.
+                Drop in a WhatsApp message, email, or rough note (or drag a .txt chat right onto the page).
               </p>
             </div>
             <div className="verba-glass-light rounded-[24px] p-6">
@@ -2368,11 +2372,10 @@ export function VerbaWorkspace() {
                 02
               </span>
               <h3 className="mt-3.5 text-sm font-semibold text-[#11131D] dark:text-[#F8F8FA]">
-                Extract structured draft
+                See what&apos;s confirmed vs. missing
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280] dark:text-[#A1A1AA]">
-                Separates confirmed requirements, unstated TBC fields, and
-                blocking client questions.
+                Every confirmed detail links back to the client&apos;s exact words, and unclear spots become ready-to-ask questions.
               </p>
             </div>
             <div className="verba-glass-light rounded-[24px] p-6">
@@ -2380,11 +2383,10 @@ export function VerbaWorkspace() {
                 03
               </span>
               <h3 className="mt-3.5 text-sm font-semibold text-[#11131D] dark:text-[#F8F8FA]">
-                Rust/WASM verifies quotes
+                Send follow-up &amp; lock scope
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#6B7280] dark:text-[#A1A1AA]">
-                Downgrades ungrounded claims, pins UTF-16 spans, and seals
-                portable snapshots.
+                Copy a polite WhatsApp/email reply, export a clean PDF, or save a tamper-proof brief file.
               </p>
             </div>
           </section>
@@ -2525,12 +2527,12 @@ export function VerbaWorkspace() {
                     {isAnalyzing ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Comparing Revision...
+                        Updating Brief...
                       </>
                     ) : (
                       <>
                         <ShieldCheck className="h-3.5 w-3.5 text-[#F5A623]" />
-                        Analyze &amp; Compare Revision
+                        Update Brief &amp; Show Changes
                       </>
                     )}
                   </button>
@@ -2623,7 +2625,7 @@ export function VerbaWorkspace() {
                           className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#11131D] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          Restore Verified Seal
+                          Restore Original Seal
                         </button>
                       )}
                       <button
@@ -2804,10 +2806,15 @@ export function VerbaWorkspace() {
                     className="verba-sheet verba-enter verba-delay-2 overflow-hidden rounded-[24px]"
                   >
                     <header className="space-y-3 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-5 dark:border-white/[0.08] dark:bg-[#131317] sm:px-7">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
-                          Extracted Requirements
-                        </h2>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div>
+                          <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
+                            Confirmed Scope &amp; Details
+                          </h2>
+                          <p className="mt-0.5 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
+                            Click any card to verify its exact quote in the message
+                          </p>
+                        </div>
                         <span className="font-mono-telemetry text-xs text-[#6B7280] dark:text-[#A1A1AA]">
                           {wasmResult.verification.summary.verified_quote_count}{" "}
                           verified quotes

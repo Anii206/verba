@@ -29,11 +29,11 @@ flowchart LR
 
 Follow these steps to verify Verba's privacy shield, deterministic Rust/WASM verification, and tamper-evident exports in under a minute:
 
-1. **Test Local PII Shield Masking (`<1 ms`)** → paste any email, phone, UPI ID, or API token (or click **Sample 3**) to see the composer pill show `PII Shield · N masked`; raw PII is replaced with `[EMAIL_1]` / `[PHONE_1]` before `/api/analyze` is called and re-hydrated locally in-browser (verifiable in the **Privacy Shield Receipt** inside `Audit Log`).
-2. **Hover Sample Cards & Run Sample 4 (`Messy WhatsApp + ₹ Budget`)** → inspect the live Obsidian preview on landing, then run Sample 4 to watch the **3-Step Verification Progress HUD** extract a quote-grounded brief, pin verbatim UTF-16 spans (`[start:end]`), and flag the internal timeline contradiction.
-3. **Open `Audit Log` → `Run 3-Attack Hallucination Benchmark`** → watch `verba-core.wasm` block **`3/3` adversarial fabrications** (`$18,000 fixed retainer`, `Launch locked for March 15`, `Native iOS & Android companion apps`) in sub-millisecond Rust time.
-4. **Converge `Rev 1 → Rev 2`** → click **`+ Client Reply` → `Load Sample Reply` → `Analyze & Compare Revision`** to watch readiness jump, the timeline conflict resolve, and the revision diff populate.
-5. **1-Click Tamper Proof, `#s=...` Verify Link & Sign-Off PDF** → click the **`VRB-`** seal to run **`Simulate 1-Byte Tamper`** (triggers real Rust/WASM SHA-256 mismatch + **`Restore Verified Seal`**), click **`Copy Verify Link`** to copy a zero-server `#s=...` link, and click **`Print / PDF`** for the formal Scope & Sign-Off Sheet.
+1. **Test Local PII Shield Masking (`<1 ms`)** → paste any email, phone, UPI ID, or API token (or click **Sample 3**) to see the composer pill show `PII Shield · N masked`; raw PII is replaced with `[EMAIL_1]` / `[PHONE_1]` before `/api/analyze` is called and re-hydrated locally in-browser (verifiable in the **Privacy Shield Receipt** inside `Proof & Checks`).
+2. **Hover Examples & Run Sample 4 (`Messy WhatsApp + ₹ Budget`)** → inspect the live **WHAT YOU GET** preview on landing, then run Sample 4 to watch the 3-step pipeline create a quote-backed brief, pin verbatim UTF-16 spans (`[start:end]`), and flag the internal timeline contradiction.
+3. **Open `Proof & Checks` → `Test Fake AI Claim ($18,000)`** → watch `verba-core.wasm` block **`3/3` adversarial fabrications** (`$18,000 fixed retainer`, `Launch locked for March 15`, `Native iOS & Android companion apps`) in sub-millisecond Rust time.
+4. **Converge `Rev 1 → Rev 2`** → click **`+ Paste Client's Reply` → `Load Sample Reply` → `Update Brief & Show Changes`** to watch readiness jump, the timeline conflict resolve, and the revision diff populate.
+5. **1-Click Tamper Proof, `#s=...` Verify Link & Sign-Off PDF** → click **`Tamper-Proof Seal · VRB-`** to run **`Test Tamper Alert (Change 1 Character)`** (triggers real Rust/WASM SHA-256 mismatch + **`Restore Original Seal`**), click **`Copy Verify Link`** to copy a zero-server `#s=...` link, and click **`Print / PDF`** for the formal Scope & Sign-Off Sheet.
 6. **Flip Light / True-Black Dark Mode & Revisit History** → toggle the navbar theme switch (`#E6EAF1` studio light ↔ `#09090B` true-black dark mode) and reopen prior sealed briefs from **`Recent (N)`** local history.
 
 ---
