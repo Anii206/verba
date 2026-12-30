@@ -7,12 +7,14 @@ import {
   FlaskConical,
   GitCompareArrows,
   Loader2,
+  Lock,
   ShieldAlert,
   ShieldCheck,
   X,
 } from "lucide-react";
 import type {
   ReadinessOutput,
+  SnapshotIntegrityState,
   VerifiedRequirement,
   WasmVerificationResult,
 } from "@/lib/schemas";
@@ -27,6 +29,8 @@ interface GuardrailAuditDrawerProps {
   originalText: string;
   wasmResult: WasmVerificationResult;
   readiness: ReadinessOutput;
+  sealInfo?: SnapshotIntegrityState | null;
+  onSimulateTamper?: () => void;
 }
 
 function statusPillClasses(status: VerifiedRequirement["status"]): string {
@@ -46,6 +50,8 @@ export function GuardrailAuditDrawer({
   originalText,
   wasmResult,
   readiness,
+  sealInfo = null,
+  onSimulateTamper,
 }: GuardrailAuditDrawerProps) {
   const [selfTestResult, setSelfTestResult] =
     useState<GuardrailSelfTestResult | null>(null);
@@ -418,6 +424,34 @@ export function GuardrailAuditDrawer({
               </div>
             )}
           </section>
+
+          {sealInfo && onSimulateTamper && (
+            <section className="verba-sheet rounded-[20px] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D] dark:text-[#F8F8FA]">
+                    <Lock className="h-3.5 w-3.5 text-[#F5A623]" />
+                    SHA-256 Integrity Verification
+                  </div>
+                  <p className="mt-1 font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
+                    {sealInfo.sealCode} · {sealInfo.computedSha256.slice(0, 16)}…
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSimulateTamper();
+                  }}
+                  className="verba-interactive inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2 text-xs font-semibold text-[#9F1239] hover:bg-[#FFE4E6] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5 text-[#E11D48] dark:text-rose-400" />
+                  Simulate 1-Byte Tamper
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       </aside>
     </div>

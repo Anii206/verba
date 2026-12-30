@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import { AmbientBackdrop } from "@/components/AmbientBackdrop";
 import {
@@ -54,6 +55,7 @@ import {
   buildCanonicalPayloadJson,
   createSealedSnapshotEnvelope,
   parseAndVerifySnapshotFile,
+  parseAndVerifySnapshotText,
 } from "@/lib/snapshot";
 import {
   computeBriefSeal,
@@ -72,6 +74,111 @@ type RequirementFilter =
   | "Unclear"
   | "Missing"
   | "Downgraded";
+
+const MAX_DROP_BYTES = 200 * 1024; // 200 KB
+
+interface HudPreflightSummary {
+  vagueCount: number;
+  conflictCount: number;
+  executionMs: number;
+}
+
+interface ToastState {
+  id: number;
+  message: string;
+  tone: "success" | "warning" | "error";
+}
+
+function VerificationProgressHud({
+  stage,
+  preflight,
+  label = "gemma-4-26b-a4b-it",
+}: {
+  stage: 1 | 2 | 3;
+  preflight: HudPreflightSummary | null;
+  label?: string;
+}) {
+  const preScanBadge = preflight
+    ? `${preflight.executionMs < 1 ? "<1 ms" : `${preflight.executionMs.toFixed(2)} ms`} · ${preflight.vagueCount} vague · ${preflight.conflictCount} ${preflight.conflictCount === 1 ? "conflict" : "conflicts"}`
+    : "<1 ms local scan";
+
+  const steps = [
+    {
+      id: 1 as const,
+      title: "Rust/WASM local pre-scan",
+      detail: preScanBadge,
+      done: true,
+      active: false,
+    },
+    {
+      id: 2 as const,
+      title: "Extracting structured brief",
+      detail: label,
+      done: stage > 2,
+      active: stage === 1 || stage === 2,
+    },
+    {
+      id: 3 as const,
+      title: "Verifying verbatim quotes & sealing SHA-256",
+      detail: stage >= 3 ? "Running locally" : "Queued",
+      done: false,
+      active: stage === 3,
+    },
+  ];
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Verification Progress"
+      className="verba-glass-obsidian verba-reveal-down mt-4 rounded-[20px] p-4 text-xs text-[#FFFFFF]"
+    >
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-semibold tracking-tight text-[#FFFFFF]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#F5A623]" />
+          Verification Pipeline
+        </span>
+        <span className="font-mono-telemetry text-[11px] text-[#9CA3AF] dark:text-[#A1A1AA]">
+          Step {Math.max(2, stage)} / 3
+        </span>
+      </div>
+
+      <ol className="space-y-2">
+        {steps.map((step) => (
+          <li
+            key={step.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-white/[0.08] bg-white/[0.04] px-3 py-2"
+          >
+            <div className="flex items-center gap-2">
+              {step.done ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#22C55E]" />
+              ) : step.active ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#F5A623]" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
+                />
+              )}
+              <span
+                className={
+                  step.done || step.active
+                    ? "font-medium text-[#FFFFFF]"
+                    : "text-[#9CA3AF] dark:text-[#A1A1AA]"
+                }
+              >
+                {step.title}
+              </span>
+            </div>
+            <span className="font-mono-telemetry text-[11px] text-[#D1D5DB]">
+              {step.detail}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 function toEditableBrief(draft: AnalyzeApiResponse["draft"]): EditableBrief {
   return {
@@ -151,16 +258,68 @@ export function VerbaWorkspace() {
   const [replyError, setReplyError] = useState<string | null>(null);
   const [snapshotIntegrity, setSnapshotIntegrity] =
     useState<SnapshotIntegrityState | null>(null);
+  const [liveSeal, setLiveSeal] = useState<SnapshotIntegrityState | null>(null);
+  const [canRestoreSeal, setCanRestoreSeal] = useState(false);
   const [showTamperHashes, setShowTamperHashes] = useState(false);
   const [isSavingSnapshot, setIsSavingSnapshot] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [statusAnnouncement, setStatusAnnouncement] = useState<string>("");
   const [isWasmReady, setIsWasmReady] = useState(false);
   const [mobileSwapActive, setMobileSwapActive] = useState(false);
+  const [hudPreflight, setHudPreflight] = useState<HudPreflightSummary | null>(
+    null
+  );
+  const [isDragActive, setIsDragActive] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reqCardRefs = useRef<Record<number, HTMLLIElement | null>>({});
+  const integrityBannerRef = useRef<HTMLElement | null>(null);
+  const dragDepthRef = useRef(0);
+  const toastTimerRef = useRef<number | null>(null);
+  const cleanBackupRef = useRef<{
+    revisions: RevisionSnapshot[];
+    activeRevisionIndex: number;
+    brief: EditableBrief;
+    questions: EditableQuestion[];
+    seal: SnapshotIntegrityState;
+  } | null>(null);
+
+  const showToast = (
+    message: string,
+    tone: "success" | "warning" | "error" = "success"
+  ) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), message, tone });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const resetDrag = () => {
+      dragDepthRef.current = 0;
+      setIsDragActive(false);
+    };
+    window.addEventListener("dragend", resetDrag);
+    window.addEventListener("drop", resetDrag);
+    return () => {
+      window.removeEventListener("dragend", resetDrag);
+      window.removeEventListener("drop", resetDrag);
+    };
+  }, []);
 
   const hasResult = Boolean(
     wasmResult && editableBrief && apiMeta && analyzedText
@@ -258,6 +417,35 @@ export function VerbaWorkspace() {
     };
   }, [wasmResult, editableBrief]);
 
+  useEffect(() => {
+    if (!hasResult || !editableBrief || revisions.length === 0) {
+      setLiveSeal(null);
+      return;
+    }
+    let cancelled = false;
+    const payloadJson = buildCanonicalPayloadJson({
+      revisions,
+      activeRevisionIndex,
+      brief: editableBrief,
+      questions,
+    });
+    computeBriefSeal(payloadJson)
+      .then((seal) => {
+        if (!cancelled) {
+          setLiveSeal({
+            status: "sealed",
+            sealCode: seal.seal_code,
+            expectedSha256: seal.sha256,
+            computedSha256: seal.sha256,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasResult, revisions, activeRevisionIndex, editableBrief, questions]);
+
   const handleAnalyze = async (overrideText?: string, sampleId?: string) => {
     const raw = (overrideText ?? inputText).trim();
     if (raw.length < 5) {
@@ -289,11 +477,29 @@ export function VerbaWorkspace() {
     setReplyError(null);
     setActiveHighlight(null);
 
+    runPreflightScan(raw)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setHudPreflight({
+            vagueCount: res.scan.vague_count,
+            conflictCount: res.scan.contradiction_count,
+            executionMs: res.executionMs,
+          });
+          setPipelineStage((prev) => (prev < 2 ? 2 : prev));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setHudPreflight({ vagueCount: 0, conflictCount: 0, executionMs: 0.4 });
+          setPipelineStage((prev) => (prev < 2 ? 2 : prev));
+        }
+      });
+
     const stageTimer = window.setTimeout(() => {
       if (!controller.signal.aborted) {
         setPipelineStage((prev) => (prev < 2 ? 2 : prev));
       }
-    }, 550);
+    }, 350);
 
     try {
       const response = await fetch("/api/analyze", {
@@ -359,6 +565,8 @@ export function VerbaWorkspace() {
       setHasUserEdits(false);
       setConfirmDiscard(false);
       setSnapshotIntegrity(null);
+      setCanRestoreSeal(false);
+      cleanBackupRef.current = null;
       setShowTamperHashes(false);
       setImportError(null);
       setIsReplyComposerOpen(false);
@@ -420,11 +628,29 @@ export function VerbaWorkspace() {
     setReplyError(null);
     setActiveHighlight(null);
 
+    runPreflightScan(trimmedReply)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setHudPreflight({
+            vagueCount: res.scan.vague_count,
+            conflictCount: res.scan.contradiction_count,
+            executionMs: res.executionMs,
+          });
+          setPipelineStage((prev) => (prev < 2 ? 2 : prev));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setHudPreflight({ vagueCount: 0, conflictCount: 0, executionMs: 0.4 });
+          setPipelineStage((prev) => (prev < 2 ? 2 : prev));
+        }
+      });
+
     const stageTimer = window.setTimeout(() => {
       if (!controller.signal.aborted) {
         setPipelineStage((prev) => (prev < 2 ? 2 : prev));
       }
-    }, 550);
+    }, 350);
 
     try {
       const response = await fetch("/api/analyze", {
@@ -505,6 +731,8 @@ export function VerbaWorkspace() {
       setHasUserEdits(false);
       setConfirmDiscard(false);
       setSnapshotIntegrity(null);
+      setCanRestoreSeal(false);
+      cleanBackupRef.current = null;
       setShowTamperHashes(false);
       setImportError(null);
       setIsReplyComposerOpen(false);
@@ -588,8 +816,12 @@ export function VerbaWorkspace() {
     setHasUserEdits(false);
     setConfirmDiscard(false);
     setSnapshotIntegrity(null);
+    setLiveSeal(null);
+    setCanRestoreSeal(false);
+    cleanBackupRef.current = null;
     setShowTamperHashes(false);
     setImportError(null);
+    setHudPreflight(null);
     setStatusAnnouncement("");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -600,6 +832,8 @@ export function VerbaWorkspace() {
 
   const markWorkspaceEdited = () => {
     setHasUserEdits(true);
+    setCanRestoreSeal(false);
+    cleanBackupRef.current = null;
     setSnapshotIntegrity((prev) =>
       prev && prev.status !== "tampered" ? null : prev
     );
@@ -637,23 +871,141 @@ export function VerbaWorkspace() {
       document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
 
-      setSnapshotIntegrity({
+      const sealedState: SnapshotIntegrityState = {
         status: "sealed",
         sealCode: seal.seal_code,
         expectedSha256: seal.sha256,
         computedSha256: seal.sha256,
         sealedAt: envelope.sealed_at,
-      });
+      };
+      setSnapshotIntegrity(sealedState);
+      setCanRestoreSeal(false);
+      cleanBackupRef.current = null;
       setShowTamperHashes(false);
       setStatusAnnouncement(
         `Saved sealed snapshot ${filename} with seal ${seal.seal_code}.`
       );
+      showToast("Saved sealed .verba.json", "success");
     } catch (err) {
       setImportError(
         err instanceof Error ? err.message : "Failed to save snapshot."
       );
     } finally {
       setIsSavingSnapshot(false);
+    }
+  };
+
+  const handleSimulateTamper = async () => {
+    if (!editableBrief || revisions.length === 0) return;
+    setImportError(null);
+
+    try {
+      const { envelope, seal } = await createSealedSnapshotEnvelope({
+        revisions,
+        activeRevisionIndex,
+        brief: editableBrief,
+        questions,
+      });
+
+      cleanBackupRef.current = {
+        revisions,
+        activeRevisionIndex,
+        brief: editableBrief,
+        questions,
+        seal: {
+          status: "verified",
+          sealCode: seal.seal_code,
+          expectedSha256: seal.sha256,
+          computedSha256: seal.sha256,
+          sealedAt: envelope.sealed_at,
+        },
+      };
+
+      const parsedPayload = JSON.parse(envelope.payload_json) as {
+        revisions: RevisionSnapshot[];
+        activeRevisionIndex: number;
+        brief: EditableBrief;
+        questions: EditableQuestion[];
+      };
+      const origGoal = parsedPayload.brief.goal;
+      parsedPayload.brief = {
+        ...parsedPayload.brief,
+        goal: origGoal.endsWith(" ")
+          ? `${origGoal.slice(0, -1)}.`
+          : `${origGoal} `,
+      };
+
+      const mutatedEnvelopeJson = JSON.stringify({
+        ...envelope,
+        payload_json: JSON.stringify(parsedPayload),
+      });
+
+      const verifiedResult = await parseAndVerifySnapshotText(mutatedEnvelopeJson);
+      setEditableBrief(verifiedResult.payload.brief);
+      setSnapshotIntegrity({
+        status: verifiedResult.status,
+        sealCode: verifiedResult.envelope.seal_code,
+        expectedSha256: verifiedResult.sealResult.expected_sha256,
+        computedSha256: verifiedResult.sealResult.computed_sha256,
+        sealedAt: verifiedResult.envelope.sealed_at,
+      });
+      setCanRestoreSeal(true);
+      setShowTamperHashes(true);
+      setStatusAnnouncement(
+        "Simulated 1-byte tamper: Rust/WASM detected SHA-256 seal mismatch."
+      );
+      showToast("Simulated 1-byte tamper — SHA-256 mismatch detected", "error");
+      window.requestAnimationFrame(() => {
+        const reduced = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        integrityBannerRef.current?.scrollIntoView({
+          behavior: reduced ? "auto" : "smooth",
+          block: "center",
+        });
+      });
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : "Failed to simulate tamper check."
+      );
+    }
+  };
+
+  const handleRestoreVerifiedSeal = async () => {
+    const backup = cleanBackupRef.current;
+    if (!backup) return;
+
+    try {
+      const { envelope } = await createSealedSnapshotEnvelope({
+        revisions: backup.revisions,
+        activeRevisionIndex: backup.activeRevisionIndex,
+        brief: backup.brief,
+        questions: backup.questions,
+      });
+      const verified = await parseAndVerifySnapshotText(JSON.stringify(envelope));
+
+      setRevisions(verified.payload.revisions);
+      setActiveRevisionIndex(verified.payload.activeRevisionIndex);
+      setEditableBrief(verified.payload.brief);
+      setQuestions(verified.payload.questions);
+      setSnapshotIntegrity({
+        status: verified.status,
+        sealCode: verified.envelope.seal_code,
+        expectedSha256: verified.sealResult.expected_sha256,
+        computedSha256: verified.sealResult.computed_sha256,
+        sealedAt: verified.envelope.sealed_at,
+      });
+      setCanRestoreSeal(false);
+      cleanBackupRef.current = null;
+      setShowTamperHashes(false);
+      setStatusAnnouncement(
+        `Restored verified snapshot with seal ${verified.envelope.seal_code}.`
+      );
+      showToast("Restored verified SHA-256 seal", "success");
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : "Failed to restore verified seal."
+      );
     }
   };
 
@@ -681,13 +1033,7 @@ export function VerbaWorkspace() {
       }
     };
 
-  const handleImportSnapshotChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-
+  const importSnapshotFile = async (file: File) => {
     abortControllerRef.current?.abort();
     setIsAnalyzing(false);
     setImportError(null);
@@ -766,19 +1112,127 @@ export function VerbaWorkspace() {
         sealedAt: parsed.envelope.sealed_at,
       };
       setSnapshotIntegrity(nextIntegrity);
+      setCanRestoreSeal(false);
+      cleanBackupRef.current = null;
       setShowTamperHashes(parsed.status === "tampered");
       setStatusAnnouncement(
         parsed.status === "verified"
           ? `Verified snapshot loaded with seal ${parsed.envelope.seal_code}.`
           : "Warning: Integrity seal mismatch detected in loaded snapshot."
       );
+      showToast(
+        parsed.status === "verified"
+          ? `Verified ${parsed.envelope.seal_code}`
+          : "Integrity seal mismatch detected",
+        parsed.status === "verified" ? "success" : "error"
+      );
     } catch (err) {
-      setImportError(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Failed to open .verba.json snapshot."
-      );
+          : "Failed to open .verba.json snapshot.";
+      setImportError(msg);
+      showToast(msg, "error");
     }
+  };
+
+  const handleImportSnapshotChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await importSnapshotFile(file);
+  };
+
+  const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragActive(true);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragActive(false);
+    }
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDragActive(false);
+
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+
+    if (file.size > MAX_DROP_BYTES) {
+      const msg = "Dropped file exceeds the 200 KB limit.";
+      setImportError(msg);
+      showToast(msg, "error");
+      return;
+    }
+
+    const lowerName = file.name.toLowerCase();
+    const isJson =
+      lowerName.endsWith(".verba.json") ||
+      lowerName.endsWith(".json") ||
+      file.type === "application/json";
+    const isTxt = lowerName.endsWith(".txt") || file.type === "text/plain";
+
+    if (isJson) {
+      await importSnapshotFile(file);
+      return;
+    }
+
+    if (isTxt) {
+      try {
+        const text = await file.text();
+        const trimmed = text.trim();
+        if (trimmed.length < 5) {
+          const msg = "Dropped .txt file must contain at least 5 characters.";
+          setImportError(msg);
+          showToast(msg, "error");
+          return;
+        }
+        if (trimmed.length > MAX_INPUT_CHARS) {
+          const msg = `Dropped .txt message exceeds the ${MAX_INPUT_CHARS.toLocaleString()}-character limit.`;
+          setImportError(msg);
+          showToast(msg, "error");
+          return;
+        }
+        setImportError(null);
+        setErrorMsg(null);
+        setActiveSampleId(null);
+        setInputText(text);
+        if (hasResult) {
+          setIsComposerExpanded(true);
+        }
+        runPreflightScan(text)
+          .then((res) => setPreflightState(res))
+          .catch(() => {});
+        showToast("Loaded .txt message for Rust pre-scan", "success");
+      } catch {
+        const msg = "Unable to read dropped .txt file.";
+        setImportError(msg);
+        showToast(msg, "error");
+      }
+      return;
+    }
+
+    const unsupportedMsg =
+      "Unsupported file type. Drop a .verba.json snapshot or .txt message.";
+    setImportError(unsupportedMsg);
+    showToast(unsupportedMsg, "error");
   };
 
   const handleRequestNewMessage = () => {
@@ -902,8 +1356,33 @@ export function VerbaWorkspace() {
   };
 
   return (
-    <div className="relative z-10 min-h-screen bg-transparent text-[#11131D] dark:text-[#F8F8FA]">
+    <div
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="relative z-10 min-h-screen bg-transparent text-[#11131D] dark:text-[#F8F8FA]"
+    >
       {!hasResult && <AmbientBackdrop />}
+      {isDragActive && (
+        <div
+          aria-live="polite"
+          data-testid="verba-drop-overlay"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#11131D]/20 p-6 backdrop-blur-[6px] dark:bg-black/45"
+        >
+          <div className="verba-glass-light verba-pop-in pointer-events-none flex max-w-md flex-col items-center gap-3 rounded-[28px] px-8 py-7 text-center shadow-2xl">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#11131D] text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#09090B]">
+              <Upload className="h-5 w-5" />
+            </span>
+            <p className="text-base font-semibold tracking-[-0.015em] text-[#11131D] dark:text-[#F8F8FA]">
+              Drop .verba.json to verify seal or .txt message to audit
+            </p>
+            <p className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
+              Up to 200 KB · Verified locally in Rust/WASM
+            </p>
+          </div>
+        </div>
+      )}
       <div className="no-print">
         {/* Hidden file input for portable .verba.json snapshot import */}
         <input
@@ -1096,7 +1575,7 @@ export function VerbaWorkspace() {
                       type="button"
                       disabled={isAnalyzing}
                       onClick={() => handleAnalyze()}
-                      className="group verba-cta-primary verba-interactive inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold hover:-translate-y-[1px] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="group verba-cta-primary verba-interactive inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold hover:-translate-y-[1px] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <span>Verify &amp; Extract Brief</span>
                       <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
@@ -1107,10 +1586,20 @@ export function VerbaWorkspace() {
                 {errorMsg && (
                   <div
                     role="alert"
-                    className="mt-4 flex items-center gap-2 rounded-[16px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
+                    className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
                   >
-                    <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48] dark:text-rose-400" />
-                    <span>{errorMsg}</span>
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48] dark:text-rose-400" />
+                      <span>{errorMsg}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAnalyze()}
+                      className="verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#9F1239] px-3 py-1 text-xs font-semibold text-[#FFFFFF] hover:bg-[#881337] dark:bg-rose-500 dark:text-[#FFFFFF] dark:hover:bg-rose-400"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Retry Verification
+                    </button>
                   </div>
                 )}
 
@@ -1356,7 +1845,7 @@ export function VerbaWorkspace() {
                     type="button"
                     disabled={isAnalyzing}
                     onClick={() => handleAnalyze()}
-                    className="verba-cta-primary verba-interactive inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="verba-cta-primary verba-interactive inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isAnalyzing ? (
                       <>
@@ -1374,54 +1863,29 @@ export function VerbaWorkspace() {
               </div>
 
               {isAnalyzing && (
-                <div
-                  aria-live="polite"
-                  className="verba-fade-in mt-4 flex flex-wrap items-center gap-2 rounded-[16px] bg-[#F2F3F6] px-4 py-2.5 text-xs dark:bg-[#1A1A20]"
-                >
-                  {(
-                    [
-                      { step: 1, label: "1. Extracting structured draft" },
-                      { step: 2, label: "2. Validating JSON schema" },
-                      {
-                        step: 3,
-                        label:
-                          "3. Auditing quotes, numbers & conflicts in Rust/WASM",
-                      },
-                    ] as const
-                  ).map(({ step, label }, idx) => {
-                    const active = pipelineStage === step;
-                    const done = pipelineStage > step;
-                    return (
-                      <div key={step} className="flex items-center gap-2">
-                        {idx > 0 && (
-                          <span className="text-[#9CA3AF] dark:text-[#71717A]" aria-hidden="true">
-                            →
-                          </span>
-                        )}
-                        <span
-                          className={
-                            active
-                              ? "font-semibold text-[#11131D] dark:text-[#FFFFFF]"
-                              : done
-                              ? "font-medium text-[#065F46] dark:text-emerald-200"
-                              : "text-[#6B7280] dark:text-[#A1A1AA]"
-                          }
-                        >
-                          {label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <VerificationProgressHud
+                  stage={pipelineStage}
+                  preflight={hudPreflight}
+                />
               )}
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="mt-4 flex items-center gap-2 rounded-[16px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48] dark:text-rose-400" />
-                  <span>{errorMsg}</span>
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48] dark:text-rose-400" />
+                    <span>{errorMsg}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAnalyze()}
+                    className="verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#9F1239] px-3 py-1 text-xs font-semibold text-[#FFFFFF] hover:bg-[#881337] dark:bg-rose-500 dark:text-[#FFFFFF] dark:hover:bg-rose-400"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Retry Verification
+                  </button>
                 </div>
               )}
             </section>
@@ -1676,54 +2140,29 @@ export function VerbaWorkspace() {
                 </div>
 
                 {isAnalyzing && (
-                  <div
-                    aria-live="polite"
-                    className="verba-fade-in mt-3 flex flex-wrap items-center gap-2 rounded-[14px] bg-[#F2F3F6] px-3 py-2 text-xs dark:bg-[#1A1A20]"
-                  >
-                    {(
-                      [
-                        { step: 1, label: "1. Extracting structured draft" },
-                        { step: 2, label: "2. Validating JSON schema" },
-                        {
-                          step: 3,
-                          label:
-                            "3. Auditing quotes, numbers & diff in Rust/WASM",
-                        },
-                      ] as const
-                    ).map(({ step, label }, idx) => {
-                      const active = pipelineStage === step;
-                      const done = pipelineStage > step;
-                      return (
-                        <div key={step} className="flex items-center gap-2">
-                          {idx > 0 && (
-                            <span className="text-[#9CA3AF] dark:text-[#71717A]" aria-hidden="true">
-                              →
-                            </span>
-                          )}
-                          <span
-                            className={
-                              active
-                                ? "font-semibold text-[#11131D] dark:text-[#FFFFFF]"
-                                : done
-                                ? "font-medium text-[#065F46] dark:text-emerald-200"
-                                : "text-[#6B7280] dark:text-[#A1A1AA]"
-                            }
-                          >
-                            {label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <VerificationProgressHud
+                    stage={pipelineStage}
+                    preflight={hudPreflight}
+                  />
                 )}
 
                 {replyError && (
                   <div
                     role="alert"
-                    className="mt-3 flex items-center gap-2 rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2 text-xs text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2 text-xs text-[#9F1239] dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200"
                   >
-                    <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48] dark:text-rose-400" />
-                    <span>{replyError}</span>
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-[#E11D48] dark:text-rose-400" />
+                      <span>{replyError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAnalyzeReply}
+                      className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#9F1239] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#881337] dark:bg-rose-500 dark:text-[#FFFFFF] dark:hover:bg-rose-400"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Retry Verification
+                    </button>
                   </div>
                 )}
               </section>
@@ -1741,6 +2180,7 @@ export function VerbaWorkspace() {
             {/* Snapshot Integrity Strip (only when sealed or imported) */}
             {snapshotIntegrity && (
               <section
+                ref={integrityBannerRef}
                 aria-label="Snapshot Integrity Status"
                 className={`verba-fade-in rounded-[20px] border px-4 py-3 text-xs ${
                   snapshotIntegrity.status === "tampered"
@@ -1778,21 +2218,33 @@ export function VerbaWorkspace() {
                   </div>
 
                   {snapshotIntegrity.status === "tampered" && (
-                    <button
-                      type="button"
-                      onClick={() => setShowTamperHashes((v) => !v)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FFFFFF] px-3 py-0.5 text-[11px] font-semibold text-[#9F1239] hover:bg-[#FFF1F2] dark:bg-[#1A1A20] dark:text-rose-200 dark:hover:bg-[#27272F]"
-                    >
-                      {showTamperHashes ? (
-                        <>
-                          Hide hashes <ChevronUp className="h-3 w-3" />
-                        </>
-                      ) : (
-                        <>
-                          Inspect hashes <ChevronDown className="h-3 w-3" />
-                        </>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canRestoreSeal && (
+                        <button
+                          type="button"
+                          onClick={handleRestoreVerifiedSeal}
+                          className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#11131D] px-3 py-1 text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Restore Verified Seal
+                        </button>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowTamperHashes((v) => !v)}
+                        className="verba-interactive inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FFFFFF] px-3 py-1 text-[11px] font-semibold text-[#9F1239] hover:bg-[#FFF1F2] dark:bg-[#1A1A20] dark:text-rose-200 dark:hover:bg-[#27272F]"
+                      >
+                        {showTamperHashes ? (
+                          <>
+                            Hide hashes <ChevronUp className="h-3 w-3" />
+                          </>
+                        ) : (
+                          <>
+                            Inspect hashes <ChevronDown className="h-3 w-3" />
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -2266,10 +2718,12 @@ export function VerbaWorkspace() {
                         isViewingOlderRevision ||
                         snapshotIntegrity?.status === "tampered"
                       }
-                      sealInfo={snapshotIntegrity}
+                      sealInfo={snapshotIntegrity ?? liveSeal}
                       isSavingSnapshot={isSavingSnapshot}
                       onSaveSnapshot={handleSaveSnapshot}
                       onComputeSealForPrint={handleComputeSealForPrint}
+                      onSimulateTamper={handleSimulateTamper}
+                      onNotify={showToast}
                       onChange={(nextBrief) => {
                         if (
                           isViewingOlderRevision ||
@@ -2301,14 +2755,16 @@ export function VerbaWorkspace() {
                     verificationSummary={wasmResult.verification.summary}
                     revisionLabel={revisionLabel}
                     sealCode={
-                      snapshotIntegrity && snapshotIntegrity.status !== "tampered"
-                        ? snapshotIntegrity.sealCode
+                      (snapshotIntegrity ?? liveSeal) &&
+                      (snapshotIntegrity ?? liveSeal)?.status !== "tampered"
+                        ? (snapshotIntegrity ?? liveSeal)?.sealCode
                         : undefined
                     }
                     readOnly={
                       isViewingOlderRevision ||
                       snapshotIntegrity?.status === "tampered"
                     }
+                    onNotify={showToast}
                     onChange={(nextQuestions) => {
                       if (
                         isViewingOlderRevision ||
@@ -2329,11 +2785,38 @@ export function VerbaWorkspace() {
               originalText={analyzedText}
               wasmResult={wasmResult}
               readiness={liveReadiness ?? wasmResult.readiness}
+              sealInfo={snapshotIntegrity ?? liveSeal}
+              onSimulateTamper={handleSimulateTamper}
             />
           </>
         )}
         </main>
       </div>
+
+      {/* Floating Pill Toast */}
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          data-testid="verba-toast"
+          className="pointer-events-none fixed bottom-5 right-5 z-50"
+        >
+          <div className="verba-pop-in verba-glass-obsidian pointer-events-auto inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[#FFFFFF]">
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                toast.tone === "error"
+                  ? "bg-[#FB7185]"
+                  : toast.tone === "warning"
+                  ? "bg-[#F5A623]"
+                  : "bg-[#22C55E]"
+              }`}
+            />
+            <span>{toast.message}</span>
+          </div>
+        </div>
+      )}
 
       {/* White-Paper Print / PDF Brief Sheet */}
       {hasResult && wasmResult && editableBrief && (

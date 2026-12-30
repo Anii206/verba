@@ -16,6 +16,7 @@ import {
   FileCode2,
   Plus,
   Printer,
+  ShieldAlert,
   Square,
   Trash2,
   X,
@@ -49,6 +50,8 @@ interface BriefEditorProps {
   isSavingSnapshot?: boolean;
   onSaveSnapshot?: () => void;
   onComputeSealForPrint?: () => Promise<SnapshotIntegrityState | null>;
+  onSimulateTamper?: () => void;
+  onNotify?: (message: string, tone?: "success" | "warning" | "error") => void;
   onChange: (next: EditableBrief) => void;
 }
 
@@ -60,6 +63,7 @@ interface ClientQuestionsPanelProps {
   revisionLabel?: string;
   sealCode?: string;
   readOnly?: boolean;
+  onNotify?: (message: string, tone?: "success" | "warning" | "error") => void;
   onChange: (next: EditableQuestion[]) => void;
 }
 
@@ -114,11 +118,14 @@ export function BriefEditor({
   isSavingSnapshot = false,
   onSaveSnapshot,
   onComputeSealForPrint,
+  onSimulateTamper,
+  onNotify,
   onChange,
 }: BriefEditorProps) {
   const [newDeliverable, setNewDeliverable] = useState("");
   const [activeChannel, setActiveChannel] = useState<ExportChannel>("whatsapp");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isSealPopoverOpen, setIsSealPopoverOpen] = useState(false);
   const [omitAnswered, setOmitAnswered] = useState(true);
   const [copiedChannel, setCopiedChannel] = useState<ExportChannel | null>(
     null
@@ -126,6 +133,8 @@ export function BriefEditor({
   const [copiedSeal, setCopiedSeal] = useState(false);
   const previewToggleRef = useRef<HTMLButtonElement | null>(null);
   const previewPanelRef = useRef<HTMLDivElement | null>(null);
+  const sealButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sealPopoverRef = useRef<HTMLDivElement | null>(null);
 
   // Close export preview on Escape and restore focus if focus was inside preview
   useEffect(() => {
@@ -144,6 +153,35 @@ export function BriefEditor({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isPreviewOpen]);
+
+  // Close integrity seal popover on Escape / click-outside and restore focus
+  useEffect(() => {
+    if (!isSealPopoverOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        const focusInside =
+          document.activeElement instanceof Node &&
+          sealPopoverRef.current?.contains(document.activeElement);
+        setIsSealPopoverOpen(false);
+        if (focusInside) {
+          window.requestAnimationFrame(() => sealButtonRef.current?.focus());
+        }
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (sealPopoverRef.current?.contains(target)) return;
+      if (sealButtonRef.current?.contains(target)) return;
+      setIsSealPopoverOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [isSealPopoverOpen]);
 
   const activeSealCode =
     sealInfo && sealInfo.status !== "tampered" ? sealInfo.sealCode : undefined;
@@ -243,6 +281,14 @@ export function BriefEditor({
   const handleCopy = async (channel: ExportChannel) => {
     await navigator.clipboard.writeText(exportPayloads[channel]);
     setCopiedChannel(channel);
+    onNotify?.(
+      channel === "whatsapp"
+        ? "Copied WhatsApp reply"
+        : channel === "email"
+        ? "Copied email draft"
+        : "Copied Markdown spec",
+      "success"
+    );
     window.setTimeout(() => {
       setCopiedChannel((prev) => (prev === channel ? null : prev));
     }, 1800);
@@ -252,6 +298,7 @@ export function BriefEditor({
     if (!sealInfo) return;
     await navigator.clipboard.writeText(sealInfo.computedSha256);
     setCopiedSeal(true);
+    onNotify?.("Copied SHA-256 digest", "success");
     window.setTimeout(() => setCopiedSeal(false), 1800);
   };
 
@@ -368,19 +415,81 @@ export function BriefEditor({
               )}
 
               {sealInfo && sealInfo.status !== "tampered" && (
-                <button
-                  type="button"
-                  onClick={handleCopySealHash}
-                  title={`Click to copy SHA-256: ${sealInfo.computedSha256}`}
-                  className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3 py-1 font-mono-telemetry text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
-                >
-                  {copiedSeal ? (
-                    <Check className="h-3.5 w-3.5 text-[#22C55E]" />
-                  ) : (
+                <div className="relative">
+                  <button
+                    ref={sealButtonRef}
+                    type="button"
+                    data-testid="verba-seal-button"
+                    aria-expanded={isSealPopoverOpen}
+                    onClick={() => setIsSealPopoverOpen((o) => !o)}
+                    title={`Inspect SHA-256 seal (${sealInfo.sealCode})`}
+                    className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-3 py-1 font-mono-telemetry text-[11px] font-semibold text-[#FFFFFF] hover:bg-[#1E2233] dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
+                  >
                     <Lock className="h-3 w-3 text-[#F5A623]" />
+                    {sealInfo.sealCode}
+                  </button>
+
+                  {isSealPopoverOpen && (
+                    <div
+                      ref={sealPopoverRef}
+                      role="dialog"
+                      aria-label="Integrity seal details"
+                      className="verba-pop-in verba-glass-light absolute right-0 top-full z-30 mt-2 w-[min(320px,calc(100vw-32px))] rounded-[20px] p-4 shadow-[0_18px_40px_-10px_rgba(17,19,29,0.28)] dark:shadow-[0_18px_40px_-10px_rgba(0,0,0,0.85)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-mono-telemetry text-xs font-semibold text-[#11131D] dark:text-[#F8F8FA]">
+                          <Lock className="h-3.5 w-3.5 text-[#16A34A] dark:text-emerald-400" />
+                          {sealInfo.sealCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsSealPopoverOpen(false)}
+                          aria-label="Close seal popover"
+                          className="verba-interactive cursor-pointer rounded-full bg-[#F2F3F6] p-1 text-[#6B7280] hover:bg-[#E5E7EB] hover:text-[#11131D] dark:bg-[#1A1A20] dark:text-[#A1A1AA] dark:hover:bg-[#27272F] dark:hover:text-[#F8F8FA]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <p className="mt-2 text-[11px] leading-relaxed text-[#6B7280] dark:text-[#A1A1AA]">
+                        Deterministic FIPS 180-4 SHA-256 seal computed locally in Rust/WASM.
+                      </p>
+
+                      <div className="mt-2 rounded-[12px] border border-black/[0.06] bg-[#FFFFFF] p-2.5 font-mono-telemetry text-[10px] leading-relaxed break-all text-[#11131D] dark:border-white/[0.08] dark:bg-[#0D0D11] dark:text-[#E4E4E7]">
+                        {sealInfo.computedSha256}
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={handleCopySealHash}
+                          className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full bg-[#F2F3F6] px-3 py-1 text-[11px] font-semibold text-[#11131D] hover:bg-[#E5E7EB] dark:bg-[#1A1A20] dark:text-[#E4E4E7] dark:hover:bg-[#27272F]"
+                        >
+                          {copiedSeal ? (
+                            <Check className="h-3 w-3 text-[#16A34A] dark:text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          {copiedSeal ? "Copied SHA-256" : "Copy SHA-256"}
+                        </button>
+
+                        {onSimulateTamper && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsSealPopoverOpen(false);
+                              onSimulateTamper();
+                            }}
+                            className="verba-interactive inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3 py-1 text-[11px] font-semibold text-[#9F1239] hover:bg-[#FFE4E6] dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
+                          >
+                            <ShieldAlert className="h-3 w-3 text-[#E11D48] dark:text-rose-400" />
+                            Simulate 1-Byte Tamper
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   )}
-                  {copiedSeal ? "Copied SHA-256" : sealInfo.sealCode}
-                </button>
+                </div>
               )}
             </div>
           </div>
@@ -642,6 +751,7 @@ export function ClientQuestionsPanel({
   revisionLabel,
   sealCode,
   readOnly = false,
+  onNotify,
   onChange,
 }: ClientQuestionsPanelProps) {
   const [newQuestionText, setNewQuestionText] = useState("");
@@ -724,6 +834,14 @@ export function ClientQuestionsPanel({
           });
     await navigator.clipboard.writeText(payload);
     setCopiedChannel(channel);
+    onNotify?.(
+      channel === "whatsapp"
+        ? "Copied WhatsApp reply"
+        : channel === "email"
+        ? "Copied email draft"
+        : "Copied Markdown spec",
+      "success"
+    );
     window.setTimeout(() => {
       setCopiedChannel((prev) => (prev === channel ? null : prev));
     }, 1800);

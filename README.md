@@ -9,27 +9,40 @@
 
 ---
 
+## 60-Second Judge Walkthrough
+
+Follow these 6 clicks to verify every deterministic Rust/WASM guarantee end-to-end in under a minute:
+
+1. **Hover sample cards on landing** → inspect the live interactive Obsidian preview card and `<1 ms` local Rust/WASM pre-scan without sending any API request.
+2. **Click Sample 4 (`Messy WhatsApp + ₹ Budget`)** → watch the 3-step Verification Progress HUD extract a quote-grounded brief and flag the internal timeline contradiction.
+3. **Click any extracted requirement card** → smoothly scroll and flash the exact verbatim UTF-16 span (`[start:end]`) inside the pinned source message.
+4. **Open `Audit Log` → click `Run Guardrail Self-Test (Fake Claim)`** → watch compiled `verba-core.wasm` deterministically downgrade an invented `$18,000` hallucination live in-browser.
+5. **Click `+ Client Reply` → `Load Sample Reply` → `Analyze & Compare Revision`** → watch readiness jump, timeline conflict resolve, and `Rev 1 → Rev 2` diff populate.
+6. **Click the `VRB-` Seal → `Simulate 1-Byte Tamper`** → watch real FIPS 180-4 SHA-256 verification trigger the mismatch banner (and click `Restore Verified Seal` to revert), then flip the **Light / Dark mode** toggle in the navbar.
+
+---
+
 ## Visual Tour
 
-| Landing & Instant Rust Pre-Scan | Quote-Verified Workspace & Highlights |
+| Landing (Light Studio) | Landing (True-Black Dark Mode) |
 | :---: | :---: |
-| ![Landing composer with live pre-flight scanner](docs/landing.png) | ![Split-screen verified workspace and contradiction scanner](docs/workspace.png) |
-| *Empty landing framing with instant `<1 ms` local pre-scan on pasted/sample text.* | *Verbatim quote spans, wavy vague-term links, and conflict detection.* |
+| ![Landing composer with monochrome skylight rays and live pre-scan](docs/landing.png) | ![True-black dark mode landing with smoked frosted glass](docs/landing-dark.png) |
+| *Cool-stone studio canvas with diagonal skylight rays and `<1 ms` pre-scan.* | *`#09090B` true-black canvas, smoked glass cards, and inverted CTAs.* |
+
+| Workspace (Light Studio) | Workspace (True-Black Dark Mode) |
+| :---: | :---: |
+| ![Split-screen verified workspace and contradiction scanner](docs/workspace.png) | ![Dark mode split-screen verified workspace and conflict scanner](docs/workspace-dark.png) |
+| *Verbatim quote spans, wavy vague-term links, and conflict detection.* | *High-contrast semantic highlights, GuardrailBar, and dark dossier.* |
 
 | Guardrail Audit Drawer & Synthetic Self-Test | Multi-Round Convergence Diff (`Rev 1 → Rev 2`) |
 | :---: | :---: |
 | ![Rust/WASM Audit Drawer and synthetic $18k claim self-test](docs/audit-drawer.png) | ![Revision diff showing readiness delta and scope additions](docs/diff-view.png) |
 | *Per-requirement audit diff plus live synthetic `$18,000` claim catch in WASM.* | *Tracks readiness delta, resolved timeline conflict, and new scope additions.* |
 
-| Cryptographic `.verba.json` Tamper Detection | Editorial Print / PDF Brief Sheet |
+| Cryptographic `.verba.json` Tamper Detection | Mobile Workspace (`390×844`) |
 | :---: | :---: |
-| ![Maroon integrity seal mismatch banner with expected vs computed SHA-256](docs/tamper-alert.png) | ![White-paper print stylesheet with brief table and SHA-256 seal](docs/print-preview.png) |
-| *1-character edit triggers Rust/WASM SHA-256 mismatch banner with hash diff.* | *Print-ready project brief hiding app chrome and stamping the VRB seal.* |
-
-| Mobile Workspace (`390×844`) |
-| :---: |
-| <img src="docs/mobile.png" alt="Mobile tabs Source, Brief, and Questions at 390px width" width="320" /> |
-| *Clean `Source / Brief / Questions` tabs with zero drawer overlap or horizontal scroll.* |
+| ![Integrity seal mismatch banner with expected vs computed SHA-256](docs/tamper-alert.png) | <img src="docs/mobile.png" alt="Mobile landing and workspace at 390px width" width="280" /> |
+| *1-byte mutation triggers Rust/WASM SHA-256 mismatch banner with 1-click restore.* | *Clean responsive layout and `44px` touch targets with zero horizontal scroll.* |
 
 ---
 
@@ -72,12 +85,14 @@ Compiled to WebAssembly (`303,986` bytes raw / `127,240` bytes gzipped; JS glue 
 
 ## Key Workflow Features
 
-- **Instant Local Pre-Flight Scanner:** Debounced `<1 ms` WASM scan beneath the composer highlights vague phrases and contradictions before calling any API.
+- **Instant Local Pre-Flight Scanner & Drag-and-Drop Intake:** Debounced `<1 ms` WASM scan beneath the composer highlights vague phrases and contradictions before calling any API; drag and drop `.verba.json` snapshots or `.txt` chat exports (`<= 200 KB`) anywhere onto the window.
+- **3-Step Verification Progress HUD & Resilience:** Shows real `<1 ms` local Rust/WASM pre-scan completion, `gemma-4-26b-a4b-it` extraction, and quote/SHA-256 verification, with 1-click **Retry Verification** preserving message text on transient errors.
 - **Bidirectional Quote Linking & Inline Popover:** Click any requirement card, contradiction quote, or wavy-underlined term in `SourceHighlighter` to focus/pulse its exact UTF-16 span and append targeted questions via `+ Add to Questions`.
 - **Guardrail Audit Drawer & Live Self-Test:** Inspect draft-to-verified transitions, token-overlap %, UTF-16 spans, and run `"Run Guardrail Self-Test (Fake Claim)"` to watch compiled Rust/WASM catch and downgrade a synthetic `$18,000` hallucination live in-browser.
 - **Multi-Round `+ Client Reply` Convergence:** Append client replies with exact section offsets, switch `Rev 1 ↔ Rev 2` (with read-only historical view), and review resolved conflicts and scope creep in `RevisionDiffPanel`.
-- **Editable Brief, Prioritized Questions & Multi-Channel Exports:** Edit fields and deliverables inline (`To be confirmed` badged distinctly), reorder/toggle/resolve questions, preview and copy tailored **WhatsApp / Chat**, **Email**, or **Markdown Spec** formats, or export via `@media print`.
-- **Tamper-Evident `.verba.json` Snapshots:** Save full multi-revision briefs client-side with a `VRB-XXXX-XXXX-XXXX` SHA-256 seal and detect 1-character tampering cleanly on re-import.
+- **Editable Brief, Prioritized Questions & Multi-Channel Exports:** Edit fields and deliverables inline (`To be confirmed` badged distinctly), reorder/toggle/resolve questions, preview and copy tailored **WhatsApp / Chat**, **Email**, or **Markdown Spec** formats (with floating toast feedback), or export via `@media print`.
+- **1-Click Tamper Simulation & `.verba.json` Snapshots:** Save full multi-revision briefs client-side with a `VRB-XXXX-XXXX-XXXX` SHA-256 seal, trigger **Simulate 1-Byte Tamper** via `verba-core.wasm` to inspect expected vs. computed SHA-256 mismatches, and restore cleanly in one click.
+- **True-Black Neutral Dark Mode:** Flash-free `theme-init.js` + `ThemeToggle` (`#09090B` obsidian canvas, smoked frosted glass, and `localStorage` persistence).
 
 ---
 
