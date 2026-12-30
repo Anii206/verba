@@ -234,6 +234,24 @@ export interface SnapshotIntegrityState {
   sealedAt?: string;
 }
 
+export interface PiiReplacement {
+  token: string;
+  original: string;
+  kind: "email" | "phone" | "upi" | "secret" | string;
+}
+
+export interface RedactPiiOutput {
+  redacted_text: string;
+  replacements: PiiReplacement[];
+}
+
+export interface PiiShieldReceipt {
+  maskedCount: number;
+  executionMs: number;
+  kinds: string[];
+  enabled: boolean;
+}
+
 export interface WasmVerificationResult {
   verification: VerificationOutput;
   vagueScan: VagueScanOutput;

@@ -43,8 +43,10 @@ import {
   type ContradictionMatch,
   type EditableBrief,
   type EditableQuestion,
+  type PiiShieldReceipt,
   type PreflightScanOutput,
   type ReadinessOutput,
+  type RedactPiiOutput,
   type RevisionSnapshot,
   type SnapshotIntegrityState,
   type VagueTermMatch,
@@ -60,7 +62,9 @@ import {
 import {
   computeBriefSeal,
   computeLiveReadiness,
+  rehydrateDraftWithPii,
   runPreflightScan,
+  runRedactPii,
   runRevisionDiff,
   runWasmVerification,
   scanVagueAndContradictions,
@@ -269,6 +273,12 @@ export function VerbaWorkspace() {
   const [hudPreflight, setHudPreflight] = useState<HudPreflightSummary | null>(
     null
   );
+  const [piiShieldEnabled, setPiiShieldEnabled] = useState(true);
+  const [piiPreflight, setPiiPreflight] = useState<{
+    result: RedactPiiOutput;
+    executionMs: number;
+  } | null>(null);
+  const [piiReceipt, setPiiReceipt] = useState<PiiShieldReceipt | null>(null);
   const [isDragActive, setIsDragActive] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -348,26 +358,37 @@ export function VerbaWorkspace() {
     };
   }, []);
 
-  // Debounced instant local pre-flight scan when composer has >= 15 characters
+  // Debounced instant local pre-flight + PII scan when composer has >= 15 characters
   useEffect(() => {
     const trimmed = inputText.trim();
-    if (trimmed.length < 15) {
+    if (trimmed.length < 5) {
       setPreflightState(null);
+      setPiiPreflight(null);
       return;
     }
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      runPreflightScan(inputText)
+      if (trimmed.length >= 15) {
+        runPreflightScan(inputText)
+          .then((res) => {
+            if (!cancelled) {
+              setPreflightState(res);
+            }
+          })
+          .catch(() => {});
+      } else {
+        setPreflightState(null);
+      }
+
+      runRedactPii(inputText)
         .then((res) => {
           if (!cancelled) {
-            setPreflightState(res);
+            setPiiPreflight(res);
           }
         })
-        .catch(() => {
-          // Ignore pre-flight errors silently
-        });
-    }, 120);
+        .catch(() => {});
+    }, 90);
 
     return () => {
       cancelled = true;
@@ -502,10 +523,22 @@ export function VerbaWorkspace() {
     }, 350);
 
     try {
+      let outboundText = raw;
+      let piiReplacements: RedactPiiOutput["replacements"] = [];
+      let piiMs = 0;
+
+      if (piiShieldEnabled) {
+        const piiRes = await runRedactPii(raw);
+        if (controller.signal.aborted) return;
+        outboundText = piiRes.result.redacted_text;
+        piiReplacements = piiRes.result.replacements;
+        piiMs = piiRes.executionMs;
+      }
+
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: raw }),
+        body: JSON.stringify({ text: outboundText }),
         signal: controller.signal,
       });
 
@@ -518,16 +551,27 @@ export function VerbaWorkspace() {
         throw new Error(payload.error || "Failed to analyze client request.");
       }
 
+      const rehydratedDraft = rehydrateDraftWithPii(
+        payload.draft,
+        piiReplacements
+      );
+
       setPipelineStage(2);
       setPipelineStage(3);
-      const verified = await runWasmVerification(raw, payload.draft);
+      const verified = await runWasmVerification(raw, rehydratedDraft);
       if (controller.signal.aborted) return;
 
-      const initialBrief = toEditableBrief(payload.draft);
+      const initialBrief = toEditableBrief(rehydratedDraft);
       const initialQuestions = toEditableQuestions(
-        payload.draft.client_questions
+        rehydratedDraft.client_questions
       );
       const resolvedModel = payload.model_used ?? payload.model;
+      setPiiReceipt({
+        maskedCount: piiReplacements.length,
+        executionMs: piiMs,
+        kinds: Array.from(new Set(piiReplacements.map((r) => r.kind))),
+        enabled: piiShieldEnabled,
+      });
 
       const rev1: RevisionSnapshot = {
         id: `rev-1-${Date.now()}`,
@@ -653,10 +697,22 @@ export function VerbaWorkspace() {
     }, 350);
 
     try {
+      let outboundThread = nextCanonicalText;
+      let piiReplacements: RedactPiiOutput["replacements"] = [];
+      let piiMs = 0;
+
+      if (piiShieldEnabled) {
+        const piiRes = await runRedactPii(nextCanonicalText);
+        if (controller.signal.aborted) return;
+        outboundThread = piiRes.result.redacted_text;
+        piiReplacements = piiRes.result.replacements;
+        piiMs = piiRes.executionMs;
+      }
+
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: nextCanonicalText }),
+        body: JSON.stringify({ text: outboundThread }),
         signal: controller.signal,
       });
 
@@ -669,11 +725,16 @@ export function VerbaWorkspace() {
         throw new Error(payload.error || "Failed to analyze client reply.");
       }
 
+      const rehydratedDraft = rehydrateDraftWithPii(
+        payload.draft,
+        piiReplacements
+      );
+
       setPipelineStage(2);
       setPipelineStage(3);
       const verified = await runWasmVerification(
         nextCanonicalText,
-        payload.draft,
+        rehydratedDraft,
         { text: trimmedReply, utf16Offset: nextStart }
       );
       if (controller.signal.aborted) return;
@@ -689,9 +750,17 @@ export function VerbaWorkspace() {
       if (controller.signal.aborted) return;
 
       const nextRound = latestRev.roundNumber + 1;
-      const nextBrief = toEditableBrief(payload.draft);
-      const nextQuestions = toEditableQuestions(payload.draft.client_questions);
+      const nextBrief = toEditableBrief(rehydratedDraft);
+      const nextQuestions = toEditableQuestions(
+        rehydratedDraft.client_questions
+      );
       const resolvedModel = payload.model_used ?? payload.model;
+      setPiiReceipt({
+        maskedCount: piiReplacements.length,
+        executionMs: piiMs,
+        kinds: Array.from(new Set(piiReplacements.map((r) => r.kind))),
+        enabled: piiShieldEnabled,
+      });
 
       const nextSnapshot: RevisionSnapshot = {
         id: `rev-${nextRound}-${Date.now()}`,
@@ -822,6 +891,7 @@ export function VerbaWorkspace() {
     setShowTamperHashes(false);
     setImportError(null);
     setHudPreflight(null);
+    setPiiReceipt(null);
     setStatusAnnouncement("");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -1560,9 +1630,41 @@ export function VerbaWorkspace() {
                 />
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-                    Stateless · Local Rust/WASM
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
+                      Stateless · Local Rust/WASM
+                    </span>
+
+                    <button
+                      type="button"
+                      data-testid="verba-pii-shield-toggle"
+                      aria-pressed={piiShieldEnabled}
+                      onClick={() => setPiiShieldEnabled((v) => !v)}
+                      title="Mask emails, phones, UPI IDs & API keys locally in Rust/WASM before any API call"
+                      className={`verba-glass-pill verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        piiShieldEnabled
+                          ? "text-[#11131D] dark:text-[#F8F8FA]"
+                          : "opacity-60 text-[#6B7280] dark:text-[#A1A1AA]"
+                      }`}
+                    >
+                      <Lock
+                        className={`h-3 w-3 ${
+                          piiShieldEnabled &&
+                          (piiPreflight?.result.replacements.length ?? 0) > 0
+                            ? "text-[#16A34A] dark:text-emerald-400"
+                            : "text-[#6B7280] dark:text-[#A1A1AA]"
+                        }`}
+                      />
+                      <span>
+                        PII Shield
+                        {!piiShieldEnabled
+                          ? " · Off"
+                          : (piiPreflight?.result.replacements.length ?? 0) > 0
+                          ? ` · ${piiPreflight!.result.replacements.length} masked`
+                          : ""}
+                      </span>
+                    </button>
+                  </div>
 
                   <div className="flex items-center gap-3">
                     <span className="hidden items-center gap-1 text-[11px] text-[#9CA3AF] dark:text-[#71717A] sm:inline-flex">
@@ -1830,9 +1932,41 @@ export function VerbaWorkspace() {
 
               {/* Clean Bottom Action Bar */}
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-                  Stateless · Local Rust/WASM
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-[#6B7280] dark:text-[#A1A1AA]">
+                    Stateless · Local Rust/WASM
+                  </span>
+
+                  <button
+                    type="button"
+                    data-testid="verba-pii-shield-toggle"
+                    aria-pressed={piiShieldEnabled}
+                    onClick={() => setPiiShieldEnabled((v) => !v)}
+                    title="Mask emails, phones, UPI IDs & API keys locally in Rust/WASM before any API call"
+                    className={`verba-glass-pill verba-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      piiShieldEnabled
+                        ? "text-[#11131D] dark:text-[#F8F8FA]"
+                        : "opacity-60 text-[#6B7280] dark:text-[#A1A1AA]"
+                    }`}
+                  >
+                    <Lock
+                      className={`h-3 w-3 ${
+                        piiShieldEnabled &&
+                        (piiPreflight?.result.replacements.length ?? 0) > 0
+                          ? "text-[#16A34A] dark:text-emerald-400"
+                          : "text-[#6B7280] dark:text-[#A1A1AA]"
+                      }`}
+                    />
+                    <span>
+                      PII Shield
+                      {!piiShieldEnabled
+                        ? " · Off"
+                        : (piiPreflight?.result.replacements.length ?? 0) > 0
+                        ? ` · ${piiPreflight!.result.replacements.length} masked`
+                        : ""}
+                    </span>
+                  </button>
+                </div>
 
                 <div className="flex items-center gap-3">
                   <span className="hidden items-center gap-1 text-[11px] text-[#9CA3AF] dark:text-[#71717A] sm:inline-flex">
@@ -2786,6 +2920,7 @@ export function VerbaWorkspace() {
               wasmResult={wasmResult}
               readiness={liveReadiness ?? wasmResult.readiness}
               sealInfo={snapshotIntegrity ?? liveSeal}
+              piiReceipt={piiReceipt}
               onSimulateTamper={handleSimulateTamper}
             />
           </>

@@ -69,7 +69,7 @@ export const SAMPLE_REQUESTS: SampleRequest[] = [
       { label: "missing sign-off", tone: "neutral" },
     ],
     summary: "Partial deliverables with unclear ownership & sign-off criteria",
-    text: `Looking for an affordable redesign of our boutique coffee roastery storefront. Target users are wholesale cafe buyers and direct subscribers. Deliverables: homepage redesign, wholesale inquiry form, product catalog with roast filters, and Shopify checkout integration. We want a nice, modern aesthetic like Blue Bottle, mobile responsive, etc. We already have product photography ready, and we'd like to launch before October 15.`,
+    text: `Looking for an affordable redesign of our boutique coffee roastery storefront. Target users are wholesale cafe buyers and direct subscribers. Deliverables: homepage redesign, wholesale inquiry form, product catalog with roast filters, and Shopify checkout integration. We want a nice, modern aesthetic like Blue Bottle, mobile responsive, etc. We already have product photography ready, and we'd like to launch before October 15. Contact me at +91 98765 43210 or maya@roastery.co.`,
     sampleReply: `Thanks for the questions! Budget is capped at $6,500, and our target launch is 15 October 2027. Besides the existing product photography, our founder is supplying all roast descriptions and wholesale pricing copy by Oct 1. By "etc." we only mean a roast-guide FAQ section — no blog for v1. Sign-off criteria: wholesale inquiry notifications and Shopify subscription checkout working smoothly on iOS Safari and desktop Chrome. Also add a wholesale minimum-order calculator on the cart page.`,
   },
   {

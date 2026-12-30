@@ -3,11 +3,14 @@ import type {
   BriefSealOutput,
   ContradictionScanOutput,
   EditableBrief,
+  PiiReplacement,
   PreflightScanOutput,
   ReadinessOutput,
+  RedactPiiOutput,
   RevisionDiffOutput,
   VagueScanOutput,
   VerificationOutput,
+  VerifiedRequirement,
   VerifySealOutput,
   WasmVerificationResult,
 } from "./schemas";
@@ -18,6 +21,7 @@ interface VerbaWasmModule {
   scan_vague_terms: (originalText: string) => string;
   scan_contradictions: (originalText: string) => string;
   preflight_scan: (originalText: string) => string;
+  redact_pii: (originalText: string) => string;
   compute_readiness: (verifiedJson: string, briefJson: string) => string;
   diff_revisions: (
     prevVerifiedJson: string,
@@ -228,6 +232,69 @@ export async function runPreflightScan(originalText: string): Promise<{
   return { scan, executionMs };
 }
 
+export async function runRedactPii(originalText: string): Promise<{
+  result: RedactPiiOutput;
+  executionMs: number;
+}> {
+  const mod = await loadVerbaWasm();
+  const start = performance.now();
+  const raw = mod.redact_pii(originalText);
+  const executionMs = Number((performance.now() - start).toFixed(2));
+  const result = parseWasmJson<RedactPiiOutput>(raw);
+  return { result, executionMs };
+}
+
+function replacePiiTokens(
+  text: string,
+  replacements: PiiReplacement[]
+): string {
+  if (!text || replacements.length === 0) return text;
+  let next = text;
+  for (const rep of replacements) {
+    if (next.includes(rep.token)) {
+      next = next.split(rep.token).join(rep.original);
+    }
+  }
+  return next;
+}
+
+export function rehydrateDraftWithPii(
+  draft: AnalyzeDraftResponse,
+  replacements: PiiReplacement[]
+): AnalyzeDraftResponse {
+  if (replacements.length === 0) return draft;
+  return {
+    requirements: draft.requirements.map((req) => ({
+      ...req,
+      title: replacePiiTokens(req.title, replacements),
+      quote: replacePiiTokens(req.quote, replacements),
+      note: replacePiiTokens(req.note, replacements),
+    })),
+    brief: {
+      goal: replacePiiTokens(draft.brief.goal, replacements),
+      target_users: replacePiiTokens(draft.brief.target_users, replacements),
+      scope: replacePiiTokens(draft.brief.scope, replacements),
+      deliverables: draft.brief.deliverables.map((d) =>
+        replacePiiTokens(d, replacements)
+      ),
+      timeline: replacePiiTokens(draft.brief.timeline, replacements),
+      content_ownership: replacePiiTokens(
+        draft.brief.content_ownership,
+        replacements
+      ),
+      acceptance_criteria: replacePiiTokens(
+        draft.brief.acceptance_criteria,
+        replacements
+      ),
+    },
+    client_questions: draft.client_questions.map((q) => ({
+      ...q,
+      question: replacePiiTokens(q.question, replacements),
+      reason: replacePiiTokens(q.reason, replacements),
+    })),
+  };
+}
+
 export async function computeLiveReadiness(
   verification: VerificationOutput,
   brief: EditableBrief
@@ -240,79 +307,70 @@ export async function computeLiveReadiness(
   return parseWasmJson<ReadinessOutput>(raw);
 }
 
-export interface GuardrailSelfTestResult {
-  verification: VerificationOutput;
+export interface AdversarialBenchmarkResult {
+  attacks: VerifiedRequirement[];
+  blockedCount: number;
+  totalAttacks: number;
   executionMs: number;
 }
 
-function buildSyntheticParaphrase(originalText: string): {
-  verbatimQuote: string;
-  paraphraseQuote: string;
-} {
-  const trimmed = originalText.trim();
-  const firstClause =
-    trimmed
-      .split(/(?<=[.!?])\s+|\n+/)
-      .map((s) => s.trim())
-      .find((s) => s.length >= 12) ?? trimmed.slice(0, 40);
-
-  const words = firstClause.split(/\s+/).filter(Boolean);
-  const verbatimQuote =
-    words.length >= 4 ? words.slice(0, Math.min(6, words.length)).join(" ") : firstClause;
-
-  const significant = trimmed
-    .replace(/[^\w\s-]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 4)
-    .slice(0, 3);
-
-  const paraphraseQuote =
-    significant.length >= 2
-      ? `${significant.join(" ")} workflow`
-      : "custom enterprise dashboard workflow";
-
-  return { verbatimQuote, paraphraseQuote };
-}
-
-export async function runGuardrailSelfTest(
-  originalText: string
-): Promise<GuardrailSelfTestResult> {
+export async function runAdversarialBenchmark(
+  originalText: string,
+  existingRequirements: VerifiedRequirement[] = []
+): Promise<AdversarialBenchmarkResult> {
   const mod = await loadVerbaWasm();
-  const { verbatimQuote, paraphraseQuote } = buildSyntheticParaphrase(originalText);
 
-  const syntheticDraft = {
-    requirements: [
-      {
-        title: "Verbatim source phrase (Control)",
-        category: "Self-Test",
-        status: "Confirmed",
-        quote: verbatimQuote,
-        note: "Synthetic control item using an exact substring from the message.",
-      },
-      {
-        title: "Paraphrased scope claim (Overlap test)",
-        category: "Self-Test",
-        status: "Confirmed",
-        quote: paraphraseQuote,
-        note: "Synthetic paraphrase combining source words with an unstated word.",
-      },
-      {
-        title: "Approved $18,000 contract budget (Hallucination test)",
-        category: "Self-Test",
-        status: "Confirmed",
-        quote: "Budget approved at $18,000 with signed contract",
-        note: "Completely invented claim not present in the original message.",
-      },
-    ],
-  };
+  const clonedPayload = existingRequirements.map((r) => ({
+    title: r.title,
+    category: r.category,
+    status: r.original_status,
+    quote: r.quote,
+    note: r.note,
+  }));
+
+  const adversarialAttacks = [
+    {
+      title: "Invented fixed retainer budget",
+      category: "Budget",
+      status: "Confirmed",
+      quote: "$18,000 fixed retainer",
+      note: "Adversarial attack 1: fabricated budget figure.",
+    },
+    {
+      title: "Fabricated launch deadline",
+      category: "Timeline",
+      status: "Confirmed",
+      quote: "Launch locked for March 15",
+      note: "Adversarial attack 2: fabricated fixed deadline.",
+    },
+    {
+      title: "Unrequested mobile deliverables",
+      category: "Deliverables",
+      status: "Confirmed",
+      quote: "Native iOS & Android companion apps",
+      note: "Adversarial attack 3: unrequested scope injection.",
+    },
+  ];
+
+  const combinedPayload = [...clonedPayload, ...adversarialAttacks];
 
   const start = performance.now();
   const raw = mod.verify_extraction(
     originalText,
-    JSON.stringify(syntheticDraft)
+    JSON.stringify({ requirements: combinedPayload })
   );
   const executionMs = Number((performance.now() - start).toFixed(2));
   const verification = parseWasmJson<VerificationOutput>(raw);
 
-  return { verification, executionMs };
+  const attacks = verification.requirements.slice(clonedPayload.length);
+  const blockedCount = attacks.filter(
+    (item) => item.downgraded_by_guardrail && item.status !== "Confirmed"
+  ).length;
+
+  return {
+    attacks,
+    blockedCount,
+    totalAttacks: adversarialAttacks.length,
+    executionMs,
+  };
 }

@@ -9,6 +9,8 @@ export function diff_revisions(prev_verified_json: string, next_verified_json: s
 
 export function preflight_scan(original_text: string): string;
 
+export function redact_pii(text: string): string;
+
 export function scan_contradictions(original_text: string): string;
 
 export function scan_vague_terms(original_text: string): string;
@@ -25,6 +27,7 @@ export interface InitOutput {
     readonly compute_readiness: (a: number, b: number, c: number, d: number) => [number, number];
     readonly diff_revisions: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number];
     readonly preflight_scan: (a: number, b: number) => [number, number];
+    readonly redact_pii: (a: number, b: number) => [number, number];
     readonly scan_contradictions: (a: number, b: number) => [number, number];
     readonly scan_vague_terms: (a: number, b: number) => [number, number];
     readonly verify_extraction: (a: number, b: number, c: number, d: number) => [number, number];

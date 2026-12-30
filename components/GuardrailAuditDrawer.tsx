@@ -13,14 +13,15 @@ import {
   X,
 } from "lucide-react";
 import type {
+  PiiShieldReceipt,
   ReadinessOutput,
   SnapshotIntegrityState,
   VerifiedRequirement,
   WasmVerificationResult,
 } from "@/lib/schemas";
 import {
-  runGuardrailSelfTest,
-  type GuardrailSelfTestResult,
+  runAdversarialBenchmark,
+  type AdversarialBenchmarkResult,
 } from "@/lib/wasm-loader";
 
 interface GuardrailAuditDrawerProps {
@@ -30,6 +31,7 @@ interface GuardrailAuditDrawerProps {
   wasmResult: WasmVerificationResult;
   readiness: ReadinessOutput;
   sealInfo?: SnapshotIntegrityState | null;
+  piiReceipt?: PiiShieldReceipt | null;
   onSimulateTamper?: () => void;
 }
 
@@ -51,17 +53,18 @@ export function GuardrailAuditDrawer({
   wasmResult,
   readiness,
   sealInfo = null,
+  piiReceipt = null,
   onSimulateTamper,
 }: GuardrailAuditDrawerProps) {
-  const [selfTestResult, setSelfTestResult] =
-    useState<GuardrailSelfTestResult | null>(null);
+  const [benchmarkResult, setBenchmarkResult] =
+    useState<AdversarialBenchmarkResult | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    setSelfTestResult(null);
+    setBenchmarkResult(null);
     setTestError(null);
   }, [originalText]);
 
@@ -101,15 +104,20 @@ export function GuardrailAuditDrawer({
 
   if (!open) return null;
 
-  const handleRunSelfTest = async () => {
+  const handleRunBenchmark = async () => {
     setIsTesting(true);
     setTestError(null);
     try {
-      const res = await runGuardrailSelfTest(originalText);
-      setSelfTestResult(res);
+      const res = await runAdversarialBenchmark(
+        originalText,
+        wasmResult.verification.requirements
+      );
+      setBenchmarkResult(res);
     } catch (err) {
       setTestError(
-        err instanceof Error ? err.message : "Guardrail self-test failed."
+        err instanceof Error
+          ? err.message
+          : "Adversarial hallucination benchmark failed."
       );
     } finally {
       setIsTesting(false);
@@ -210,6 +218,42 @@ export function GuardrailAuditDrawer({
                 </div>
               </div>
             </div>
+
+            {piiReceipt && (
+              <div
+                data-testid="verba-privacy-receipt"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-black/[0.06] bg-[#F6F6F8] px-3.5 py-2 text-xs dark:border-white/[0.08] dark:bg-[#16161B]"
+              >
+                <div className="flex items-center gap-2">
+                  <Lock
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      piiReceipt.enabled && piiReceipt.maskedCount > 0
+                        ? "text-[#16A34A] dark:text-emerald-400"
+                        : "text-[#6B7280] dark:text-[#A1A1AA]"
+                    }`}
+                  />
+                  <span className="font-semibold text-[#11131D] dark:text-[#F8F8FA]">
+                    Privacy Shield Receipt:
+                  </span>
+                  <span className="text-[#6B7280] dark:text-[#A1A1AA]">
+                    {!piiReceipt.enabled
+                      ? "PII Shield paused by user for this run"
+                      : piiReceipt.maskedCount > 0
+                      ? `${piiReceipt.maskedCount} ${
+                          piiReceipt.maskedCount === 1 ? "token" : "tokens"
+                        } (${piiReceipt.kinds.join(
+                          ", "
+                        )}) masked before API call & re-hydrated locally`
+                      : "0 sensitive tokens detected — outbound payload verified clean"}
+                  </span>
+                </div>
+                {piiReceipt.enabled && (
+                  <span className="font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
+                    {piiReceipt.executionMs.toFixed(2)} ms
+                  </span>
+                )}
+              </div>
+            )}
           </section>
 
           {wasmResult.contradictions.count > 0 && (
@@ -317,39 +361,40 @@ export function GuardrailAuditDrawer({
             </div>
           </section>
 
-          {/* Interactive Guardrail Self-Test */}
+          {/* 3-Attack Adversarial Hallucination Benchmark */}
           <section className="verba-sheet rounded-[20px] p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#11131D] dark:text-[#F8F8FA]">
                   <FlaskConical className="h-3.5 w-3.5 text-[#F5A623]" />
-                  Live Guardrail Self-Test
+                  Adversarial Hallucination Benchmark
                 </div>
                 <p className="mt-1 text-xs text-[#6B7280] dark:text-[#A1A1AA]">
-                  Passes your real message plus a synthetic draft (1 verbatim, 1
-                  paraphrased, 1 invented claim) directly through compiled{" "}
+                  Injects 3 realistic AI fabrications (invented budget,
+                  fabricated deadline, unrequested mobile apps) into a cloned
+                  payload and verifies them locally in compiled{" "}
                   <code className="font-mono-telemetry text-[11px] text-[#11131D] dark:text-[#F8F8FA]">
-                    verify_extraction()
-                  </code>{" "}
-                  without modifying your brief.
+                    verba-core.wasm
+                  </code>
+                  .
                 </p>
               </div>
 
               <button
                 type="button"
                 disabled={isTesting}
-                onClick={handleRunSelfTest}
+                onClick={handleRunBenchmark}
                 className="verba-interactive inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#11131D] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#1E2233] active:scale-[0.985] disabled:opacity-60 dark:bg-[#FFFFFF] dark:text-[#09090B] dark:hover:bg-[#E4E4E7]"
               >
                 {isTesting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Running...
+                    Benchmarking...
                   </>
                 ) : (
                   <>
                     <FlaskConical className="h-3.5 w-3.5 text-[#F5A623]" />
-                    Run Guardrail Self-Test (Fake Claim)
+                    Run 3-Attack Hallucination Benchmark
                   </>
                 )}
               </button>
@@ -361,28 +406,34 @@ export function GuardrailAuditDrawer({
               </p>
             )}
 
-            {selfTestResult && (
-              <div className="mt-4 space-y-2.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-full border border-[#FDE68A] bg-[#FEF9EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A6300] dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200">
-                    Synthetic guardrail test — ran locally in Rust/WASM
+            {benchmarkResult && (
+              <div
+                data-testid="verba-benchmark-result"
+                className="mt-4 space-y-2.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-[#11131D] px-3.5 py-2 text-xs text-[#FFFFFF] dark:border dark:border-white/[0.12] dark:bg-[#16161C]">
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[#22C55E]"
+                    />
+                    {benchmarkResult.blockedCount}/
+                    {benchmarkResult.totalAttacks} Fabrications Blocked
                   </span>
-                  <span className="font-mono-telemetry text-[11px] text-[#6B7280] dark:text-[#A1A1AA]">
-                    {selfTestResult.executionMs.toFixed(2)} ms ·{" "}
-                    {selfTestResult.verification.summary.downgraded_count}{" "}
-                    downgraded
+                  <span className="font-mono-telemetry text-[11px] text-[#D1D5DB]">
+                    {benchmarkResult.executionMs.toFixed(2)} ms · Rust/WASM
                   </span>
                 </div>
 
                 <ul className="space-y-2">
-                  {selfTestResult.verification.requirements.map((item, idx) => (
+                  {benchmarkResult.attacks.map((item, idx) => (
                     <li
                       key={`${item.title}-${idx}`}
                       className="rounded-[14px] bg-[#F2F3F6] p-3 text-xs dark:bg-[#1A1A20]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-[#11131D] dark:text-[#F8F8FA]">
-                          {item.title}
+                          Attack {idx + 1}: {item.title}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
@@ -411,7 +462,7 @@ export function GuardrailAuditDrawer({
                         </div>
                       </div>
                       <p className="mt-1 italic text-[#6B7280] dark:text-[#A1A1AA]">
-                        Quote: &ldquo;{item.quote}&rdquo;
+                        Injected claim: &ldquo;{item.quote}&rdquo;
                       </p>
                       {item.guardrail_reason && (
                         <p className="mt-1 text-[#9F1239] dark:text-rose-200">

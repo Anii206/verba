@@ -2228,6 +2228,420 @@ pub fn verify_snapshot_seal(payload_json: &str, expected_sha256: &str) -> String
         .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PiiReplacement {
+    pub token: String,
+    pub original: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RedactPiiOutput {
+    pub redacted_text: String,
+    pub replacements: Vec<PiiReplacement>,
+}
+
+fn is_secret_token_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
+}
+
+fn is_gh_token_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_'
+}
+
+fn match_secret_at(chars: &[CharInfo], start: usize, text: &str) -> Option<usize> {
+    if start > 0 {
+        let prev = chars[start - 1].ch;
+        if prev.is_ascii_alphanumeric() || prev == '_' {
+            return None;
+        }
+    }
+
+    let rest = &text[chars[start].byte_start..];
+    let (prefix_char_len, min_tail, allow_hyphen) = if rest.starts_with("sk_live_")
+        || rest.starts_with("sk_test_")
+        || rest.starts_with("pt_live_")
+        || rest.starts_with("pt_test_")
+    {
+        (8usize, 6usize, true)
+    } else if rest.starts_with("sk_") {
+        (3, 6, true)
+    } else if rest.starts_with("sk-") {
+        (3, 12, true)
+    } else if rest.starts_with("ghp_")
+        || rest.starts_with("gho_")
+        || rest.starts_with("ghu_")
+        || rest.starts_with("ghs_")
+        || rest.starts_with("ghr_")
+    {
+        (4, 8, false)
+    } else if rest.starts_with("AIza") {
+        (4, 16, true)
+    } else {
+        return None;
+    };
+
+    let mut end = start + prefix_char_len;
+    if end > chars.len() {
+        return None;
+    }
+
+    while end < chars.len() {
+        let ch = chars[end].ch;
+        let ok = if allow_hyphen {
+            is_secret_token_char(ch)
+        } else {
+            is_gh_token_char(ch)
+        };
+        if !ok {
+            break;
+        }
+        end += 1;
+    }
+
+    while end > start + prefix_char_len && matches!(chars[end - 1].ch, '-' | '_') {
+        end -= 1;
+    }
+
+    let tail_len = end.saturating_sub(start + prefix_char_len);
+    if tail_len < min_tail {
+        return None;
+    }
+
+    Some(end)
+}
+
+fn is_email_local_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '%' | '+' | '-')
+}
+
+fn is_valid_email_domain(domain: &str) -> bool {
+    if !domain.contains('.') || domain.contains("..") {
+        return false;
+    }
+    let labels: Vec<&str> = domain.split('.').collect();
+    if labels.len() < 2 {
+        return false;
+    }
+    for label in &labels {
+        if label.is_empty() {
+            return false;
+        }
+        let bytes = label.as_bytes();
+        if !bytes[0].is_ascii_alphanumeric() || !bytes[bytes.len() - 1].is_ascii_alphanumeric() {
+            return false;
+        }
+        if !label
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            return false;
+        }
+    }
+    let tld = labels[labels.len() - 1];
+    tld.len() >= 2 && tld.chars().all(|c| c.is_ascii_alphabetic())
+}
+
+fn match_email_or_upi_at_symbol(
+    chars: &[CharInfo],
+    at_idx: usize,
+    text: &str,
+) -> Option<(usize, usize, &'static str)> {
+    if at_idx == 0 || at_idx + 1 >= chars.len() {
+        return None;
+    }
+
+    let mut local_start = at_idx;
+    while local_start > 0 && is_email_local_char(chars[local_start - 1].ch) {
+        local_start -= 1;
+    }
+    while local_start < at_idx && !chars[local_start].ch.is_ascii_alphanumeric() {
+        local_start += 1;
+    }
+    if local_start >= at_idx || !chars[at_idx - 1].ch.is_ascii_alphanumeric() {
+        return None;
+    }
+    if local_start > 0 && matches!(chars[local_start - 1].ch, '@' | '/') {
+        return None;
+    }
+
+    let mut dom_end = at_idx + 1;
+    while dom_end < chars.len()
+        && (chars[dom_end].ch.is_ascii_alphanumeric()
+            || chars[dom_end].ch == '.'
+            || chars[dom_end].ch == '-')
+    {
+        dom_end += 1;
+    }
+    while dom_end > at_idx + 1 && !chars[dom_end - 1].ch.is_ascii_alphanumeric() {
+        dom_end -= 1;
+    }
+    if dom_end <= at_idx + 1 {
+        return None;
+    }
+    if dom_end < chars.len() && matches!(chars[dom_end].ch, '@' | '/' | '_') {
+        return None;
+    }
+
+    let local = &text[chars[local_start].byte_start..chars[at_idx - 1].byte_end];
+    let domain = &text[chars[at_idx + 1].byte_start..chars[dom_end - 1].byte_end];
+
+    if is_valid_email_domain(domain) {
+        return Some((local_start, dom_end, "email"));
+    }
+
+    // UPI ID: e.g. rohan@okaxis, clinic@upi, pay@ybl
+    let upi_local_ok = local.len() >= 2
+        && !local.contains('%')
+        && !local.contains('+')
+        && !local.contains("..");
+    let upi_dom_ok = (2..=30).contains(&domain.len())
+        && domain.chars().all(|c| c.is_ascii_alphanumeric())
+        && domain.chars().any(|c| c.is_ascii_alphabetic());
+
+    if upi_local_ok && upi_dom_ok {
+        return Some((local_start, dom_end, "upi"));
+    }
+
+    None
+}
+
+fn match_phone_at(chars: &[CharInfo], start: usize) -> Option<usize> {
+    if start > 0 {
+        let prev = chars[start - 1].ch;
+        if prev.is_ascii_alphanumeric()
+            || matches!(prev, '/' | ':' | '₹' | '$' | '€' | '£' | ',' | '.' | '_')
+        {
+            return None;
+        }
+    }
+
+    let ch = chars[start].ch;
+    let is_intl = ch == '+';
+    let is_paren = ch == '(';
+    if !is_intl && !is_paren && !ch.is_ascii_digit() {
+        return None;
+    }
+
+    if is_intl && (start + 1 >= chars.len() || !chars[start + 1].ch.is_ascii_digit()) {
+        return None;
+    }
+    if is_paren && (start + 1 >= chars.len() || !chars[start + 1].ch.is_ascii_digit()) {
+        return None;
+    }
+
+    let mut end = start + if is_intl || is_paren { 1 } else { 0 };
+    let mut digits = 0usize;
+    let mut last_digit_end = start;
+    let mut open_parens = usize::from(is_paren);
+    let mut close_parens = 0usize;
+    let mut prev_space = false;
+
+    while end < chars.len() {
+        let cur = chars[end].ch;
+        if cur.is_ascii_digit() {
+            digits += 1;
+            end += 1;
+            last_digit_end = end;
+            prev_space = false;
+        } else if cur == ' ' {
+            if prev_space || digits == 0 {
+                break;
+            }
+            prev_space = true;
+            end += 1;
+        } else if cur == '-' {
+            if digits == 0 || prev_space {
+                break;
+            }
+            prev_space = false;
+            end += 1;
+        } else if cur == '(' && is_intl && digits >= 1 && digits <= 3 && open_parens == 0 {
+            open_parens += 1;
+            prev_space = false;
+            end += 1;
+        } else if cur == ')' && open_parens == 1 && close_parens == 0 && digits >= 2 && digits <= 6
+        {
+            close_parens += 1;
+            prev_space = false;
+            end += 1;
+        } else {
+            break;
+        }
+    }
+
+    let final_end = last_digit_end;
+    if final_end <= start || open_parens != close_parens {
+        return None;
+    }
+
+    if final_end < chars.len() {
+        let next = chars[final_end].ch;
+        let next_is_digit = final_end + 1 < chars.len() && chars[final_end + 1].ch.is_ascii_digit();
+        if next.is_ascii_alphanumeric()
+            || matches!(next, '%' | '/' | ':' | '_')
+            || (matches!(next, ',' | '.') && next_is_digit)
+        {
+            return None;
+        }
+    }
+
+    if is_intl {
+        if (10..=15).contains(&digits) {
+            return Some(final_end);
+        }
+        return None;
+    }
+
+    if is_paren {
+        if (10..=12).contains(&digits) {
+            return Some(final_end);
+        }
+        return None;
+    }
+
+    // Domestic Indian mobile (10 digits starting 6-9, or 0 + 10 digits starting 6-9)
+    // or hyphen-grouped 10-digit number (e.g. 415-555-0199).
+    let first_digit = chars[start].ch;
+    let has_hyphen = chars[start..final_end].iter().any(|c| c.ch == '-');
+    let indian_mobile_10 = digits == 10 && matches!(first_digit, '6'..='9');
+    let indian_mobile_0 = digits == 11
+        && first_digit == '0'
+        && start + 1 < final_end
+        && matches!(chars[start + 1].ch, '6'..='9');
+    let hyphenated_10 = digits == 10 && has_hyphen;
+
+    if indian_mobile_10 || indian_mobile_0 || hyphenated_10 {
+        return Some(final_end);
+    }
+
+    None
+}
+
+pub fn redact_pii_internal(text: &str) -> RedactPiiOutput {
+    if text.is_empty() {
+        return RedactPiiOutput {
+            redacted_text: String::new(),
+            replacements: Vec::new(),
+        };
+    }
+
+    let chars = collect_char_info(text);
+    let mut matches: Vec<(usize, usize, &'static str)> = Vec::new();
+
+    // Pass 1: Collect high-priority secrets, emails, and UPI IDs
+    let mut i = 0usize;
+    while i < chars.len() {
+        if let Some(end) = match_secret_at(&chars, i, text) {
+            matches.push((i, end, "secret"));
+            i = end;
+            continue;
+        }
+        if chars[i].ch == '@' {
+            if let Some((start, end, kind)) = match_email_or_upi_at_symbol(&chars, i, text) {
+                let overlaps = matches.iter().any(|&(ms, me, _)| start < me && end > ms);
+                if !overlaps {
+                    matches.push((start, end, kind));
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+
+    // Pass 2: Collect phone numbers outside already-matched spans
+    i = 0;
+    while i < chars.len() {
+        if let Some(&(ms, me, _)) = matches.iter().find(|&&(ms, me, _)| i >= ms && i < me) {
+            i = me.max(ms + 1);
+            continue;
+        }
+        if let Some(end) = match_phone_at(&chars, i) {
+            let overlaps = matches.iter().any(|&(ms, me, _)| i < me && end > ms);
+            if !overlaps {
+                matches.push((i, end, "phone"));
+                i = end;
+                continue;
+            }
+        }
+        i += 1;
+    }
+
+    if matches.is_empty() {
+        return RedactPiiOutput {
+            redacted_text: text.to_string(),
+            replacements: Vec::new(),
+        };
+    }
+
+    matches.sort_by_key(|m| m.0);
+
+    let mut email_count = 0usize;
+    let mut phone_count = 0usize;
+    let mut upi_count = 0usize;
+    let mut secret_count = 0usize;
+    let mut replacements: Vec<PiiReplacement> = Vec::new();
+    let mut redacted_text = String::with_capacity(text.len());
+    let mut cursor_byte = 0usize;
+
+    for (start_idx, end_idx, kind) in matches {
+        let byte_start = chars[start_idx].byte_start;
+        let byte_end = chars[end_idx - 1].byte_end;
+        let original = &text[byte_start..byte_end];
+
+        let token = if let Some(existing) = replacements
+            .iter()
+            .find(|r| r.original == original && r.kind == kind)
+        {
+            existing.token.clone()
+        } else {
+            let tok = match kind {
+                "email" => {
+                    email_count += 1;
+                    format!("[EMAIL_{email_count}]")
+                }
+                "phone" => {
+                    phone_count += 1;
+                    format!("[PHONE_{phone_count}]")
+                }
+                "upi" => {
+                    upi_count += 1;
+                    format!("[UPI_{upi_count}]")
+                }
+                _ => {
+                    secret_count += 1;
+                    format!("[SECRET_{secret_count}]")
+                }
+            };
+            replacements.push(PiiReplacement {
+                token: tok.clone(),
+                original: original.to_string(),
+                kind: kind.to_string(),
+            });
+            tok
+        };
+
+        redacted_text.push_str(&text[cursor_byte..byte_start]);
+        redacted_text.push_str(&token);
+        cursor_byte = byte_end;
+    }
+
+    redacted_text.push_str(&text[cursor_byte..]);
+
+    RedactPiiOutput {
+        redacted_text,
+        replacements,
+    }
+}
+
+#[wasm_bindgen]
+pub fn redact_pii(text: &str) -> String {
+    let out = redact_pii_internal(text);
+    serde_json::to_string(&out)
+        .unwrap_or_else(|e| format!("{{\"error\":\"Serialization failed: {}\"}}", e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3017,5 +3431,52 @@ mod tests {
 
         assert!(check.valid);
         assert_eq!(check.computed_sha256, seal.sha256);
+    }
+
+    #[test]
+    fn redact_pii_emails_phones_upi_and_secrets() {
+        let input = "Hi! Reach me at rohan.sharma@studio.co.in or backup@agency.io, call +91 98765 43210 or 9811122233, pay via clinic@okaxis, key sk_live_51Abcdef12345678 and ghp_ABCDEF1234567890.";
+        let out = redact_pii_internal(input);
+
+        assert!(!out.redacted_text.contains("rohan.sharma@studio.co.in"));
+        assert!(!out.redacted_text.contains("backup@agency.io"));
+        assert!(!out.redacted_text.contains("+91 98765 43210"));
+        assert!(!out.redacted_text.contains("9811122233"));
+        assert!(!out.redacted_text.contains("clinic@okaxis"));
+        assert!(!out.redacted_text.contains("sk_live_51Abcdef12345678"));
+        assert!(!out.redacted_text.contains("ghp_ABCDEF1234567890"));
+
+        assert!(out.redacted_text.contains("[EMAIL_1]"));
+        assert!(out.redacted_text.contains("[EMAIL_2]"));
+        assert!(out.redacted_text.contains("[PHONE_1]"));
+        assert!(out.redacted_text.contains("[PHONE_2]"));
+        assert!(out.redacted_text.contains("[UPI_1]"));
+        assert!(out.redacted_text.contains("[SECRET_1]"));
+        assert!(out.redacted_text.contains("[SECRET_2]"));
+        assert_eq!(out.replacements.len(), 7);
+    }
+
+    #[test]
+    fn redact_pii_no_false_positives_on_budgets_dates_or_css() {
+        let input = "[12/29, 7:15 PM] Budget is ₹45,000 or $18,000, target launch 25 Jan 2027, @media print safe.";
+        let out = redact_pii_internal(input);
+
+        assert_eq!(out.redacted_text, input);
+        assert!(out.replacements.is_empty());
+    }
+
+    #[test]
+    fn redact_pii_reuses_token_and_preserves_multibyte_utf8() {
+        let input = "🚀 Email ceo@acme.dev (again ceo@acme.dev), UPI pay@ybl, and AIzaSyDummyKeyValue1234567890.";
+        let out = redact_pii_internal(input);
+
+        assert_eq!(
+            out.redacted_text,
+            "🚀 Email [EMAIL_1] (again [EMAIL_1]), UPI [UPI_1], and [SECRET_1]."
+        );
+        assert_eq!(out.replacements.len(), 3);
+        assert_eq!(out.replacements[0].kind, "email");
+        assert_eq!(out.replacements[1].kind, "upi");
+        assert_eq!(out.replacements[2].kind, "secret");
     }
 }
