@@ -23,6 +23,8 @@ const DeliverableItemSchema = z.object({
 });
 
 const EditableBriefSchema = z.object({
+  project_title: z.string().max(300).optional(),
+  client_name: z.string().max(200).optional(),
   goal: z.string().max(2000),
   target_users: z.string().max(1000),
   scope: z.string().max(4000),

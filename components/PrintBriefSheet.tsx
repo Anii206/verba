@@ -23,7 +23,7 @@ export interface PrintBriefSheetProps {
 }
 
 const BRIEF_FIELDS: Array<{
-  key: keyof Omit<EditableBrief, "deliverables">;
+  key: keyof Omit<EditableBrief, "deliverables" | "project_title" | "client_name">;
   label: string;
 }> = [
   { key: "goal", label: "Project Goal" },
@@ -78,6 +78,9 @@ export function PrintBriefSheet({
     (r) => Boolean(r.quote) && r.status !== "Missing"
   );
 
+  const projectTitle = brief.project_title?.trim();
+  const clientName = brief.client_name?.trim();
+
   return (
     <article
       aria-label="Verified Scope and Sign-Off Print Sheet"
@@ -85,14 +88,23 @@ export function PrintBriefSheet({
     >
       {/* Executive Document Header */}
       <header className="mb-5 border-b-2 border-[#11131D] pb-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
             <VerbaMark size={26} />
-            <div>
-              <h1 className="text-xl font-bold tracking-[-0.02em] text-[#11131D]">
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B7280]">
                 Verba — Verified Scope &amp; Sign-Off Sheet
+              </div>
+              <h1 className="mt-0.5 text-xl font-bold tracking-[-0.02em] text-[#11131D]">
+                {projectTitle || "Verified Project Scope Brief"}
               </h1>
-              <p className="text-[11px] text-[#6B7280]">
+              <p className="mt-0.5 text-[11px] text-[#4B5563]">
+                {clientName ? (
+                  <>
+                    <strong className="text-[#11131D]">Prepared For:</strong>{" "}
+                    {clientName} ·{" "}
+                  </>
+                ) : null}
                 {formattedDate ? `Prepared ${formattedDate} · ` : ""}
                 {revisionLabel ? `${revisionLabel} · ` : ""}
                 Rust/WASM quote verification ({verificationSummary.verified_quote_count}/
@@ -102,7 +114,7 @@ export function PrintBriefSheet({
             </div>
           </div>
 
-          <div className="text-right font-mono-telemetry text-[11px] text-[#11131D]">
+          <div className="shrink-0 text-right font-mono-telemetry text-[11px] text-[#11131D]">
             <div className="font-bold">Readiness {readiness.score}%</div>
             {sealInfo && (
               <div className="mt-0.5 text-[10px] text-[#6B7280]">
@@ -286,7 +298,7 @@ export function PrintBriefSheet({
           <div className="space-y-4">
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                Client Approval
+                Client Approval{clientName ? ` · ${clientName}` : ""}
               </div>
               <div className="mt-7 border-b border-[#11131D]" />
               <div className="mt-1 flex justify-between text-[10px] text-[#6B7280]">

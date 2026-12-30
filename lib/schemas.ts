@@ -277,6 +277,8 @@ export interface EditableQuestion {
 }
 
 export interface EditableBrief {
+  project_title?: string;
+  client_name?: string;
   goal: string;
   target_users: string;
   scope: string;

@@ -37,6 +37,7 @@ import {
 } from "@/components/SourceHighlighter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VerbaMark } from "@/components/VerbaMark";
+import { cleanDroppedChatText } from "@/lib/chatCleaner";
 import {
   clearLocalHistory,
   loadLocalHistory,
@@ -193,8 +194,26 @@ function VerificationProgressHud({
   );
 }
 
-function toEditableBrief(draft: AnalyzeApiResponse["draft"]): EditableBrief {
+function deriveProjectTitle(goal: string): string {
+  const trimmed = goal.trim().replace(/[.!?]+$/, "");
+  if (!trimmed || trimmed.toLowerCase() === "to be confirmed") {
+    return "";
+  }
+  if (trimmed.length <= 72) return trimmed;
+  const sliced = trimmed.slice(0, 72);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return (lastSpace > 40 ? sliced.slice(0, lastSpace) : sliced).trim();
+}
+
+function toEditableBrief(
+  draft: AnalyzeApiResponse["draft"],
+  existing?: EditableBrief
+): EditableBrief {
   return {
+    project_title: existing?.project_title?.trim()
+      ? existing.project_title
+      : deriveProjectTitle(draft.brief.goal),
+    client_name: existing?.client_name ?? "",
     goal: draft.brief.goal,
     target_users: draft.brief.target_users,
     scope: draft.brief.scope,
@@ -829,7 +848,10 @@ export function VerbaWorkspace() {
       if (controller.signal.aborted) return;
 
       const nextRound = latestRev.roundNumber + 1;
-      const nextBrief = toEditableBrief(rehydratedDraft);
+      const nextBrief = toEditableBrief(
+        rehydratedDraft,
+        editableBrief ?? undefined
+      );
       const nextQuestions = toEditableQuestions(
         rehydratedDraft.client_questions
       );
@@ -1206,6 +1228,7 @@ export function VerbaWorkspace() {
       questions: params.questions,
     })
       .then(({ envelope, seal }) => {
+        const customTitle = params.brief.project_title?.trim();
         const goal = params.brief.goal.trim();
         const fallbackLine =
           params.rawText
@@ -1213,9 +1236,10 @@ export function VerbaWorkspace() {
             .map((l) => l.trim())
             .find(Boolean) ?? "Client brief";
         const rawTitle =
-          goal && goal.toLowerCase() !== "to be confirmed"
+          customTitle ||
+          (goal && goal.toLowerCase() !== "to be confirmed"
             ? goal
-            : fallbackLine;
+            : fallbackLine);
         const title =
           rawTitle.length > 52 ? `${rawTitle.slice(0, 52).trim()}…` : rawTitle;
 
@@ -1457,8 +1481,10 @@ export function VerbaWorkspace() {
 
     if (isTxt) {
       try {
-        const text = await file.text();
-        const trimmed = text.trim();
+        const rawText = await file.text();
+        const cleaned = cleanDroppedChatText(rawText);
+        const finalText = cleaned.text;
+        const trimmed = finalText.trim();
         if (trimmed.length < 5) {
           const msg = "Dropped .txt file must contain at least 5 characters.";
           setImportError(msg);
@@ -1474,14 +1500,28 @@ export function VerbaWorkspace() {
         setImportError(null);
         setErrorMsg(null);
         setActiveSampleId(null);
-        setInputText(text);
+        setInputText(finalText);
         if (hasResult) {
           setIsComposerExpanded(true);
         }
-        runPreflightScan(text)
+        runPreflightScan(finalText)
           .then((res) => setPreflightState(res))
           .catch(() => {});
-        showToast("Loaded .txt message for Rust pre-scan", "success");
+        runRedactPii(finalText)
+          .then((res) => setPiiPreflight(res))
+          .catch(() => {});
+        if (cleaned.isWhatsAppExport) {
+          showToast(
+            cleaned.removedNoiseLines > 0
+              ? `Cleaned WhatsApp export (removed ${cleaned.removedNoiseLines} ${
+                  cleaned.removedNoiseLines === 1 ? "noise line" : "noise lines"
+                })`
+              : "Cleaned WhatsApp export",
+            "success"
+          );
+        } else {
+          showToast("Loaded .txt message for Rust pre-scan", "success");
+        }
       } catch {
         const msg = "Unable to read dropped .txt file.";
         setImportError(msg);

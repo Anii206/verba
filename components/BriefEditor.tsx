@@ -70,7 +70,7 @@ interface ClientQuestionsPanelProps {
 }
 
 const SINGLE_FIELDS: Array<{
-  key: keyof Omit<EditableBrief, "deliverables">;
+  key: keyof Omit<EditableBrief, "deliverables" | "project_title" | "client_name">;
   label: string;
   multiline?: boolean;
   fullWidth?: boolean;
@@ -215,7 +215,7 @@ export function BriefEditor({
   );
 
   const handleFieldChange = (
-    key: keyof Omit<EditableBrief, "deliverables">,
+    key: keyof Omit<EditableBrief, "deliverables" | "project_title" | "client_name">,
     value: string
   ) => {
     setUserEditedKeys((prev) => ({
@@ -320,6 +320,53 @@ export function BriefEditor({
       className="verba-sheet overflow-hidden rounded-[24px]"
     >
       <header className="space-y-4 border-b border-black/[0.06] bg-[#FFFFFF] px-6 py-5 dark:border-white/[0.08] dark:bg-[#131317] sm:px-7">
+        {/* Minimal Editable Document Title & Client Row (used in Seal, Verify Links & Sign-Off PDF) */}
+        <div className="grid grid-cols-1 gap-3 border-b border-black/[0.05] pb-3.5 dark:border-white/[0.06] sm:grid-cols-[1.45fr_1fr]">
+          <div>
+            <label
+              htmlFor="brief-project-title"
+              className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9CA3AF] dark:text-[#71717A]"
+            >
+              Project Title
+            </label>
+            <input
+              id="brief-project-title"
+              type="text"
+              readOnly={readOnly}
+              maxLength={140}
+              value={brief.project_title ?? ""}
+              onChange={(e) =>
+                !readOnly &&
+                onChange({ ...brief, project_title: e.target.value })
+              }
+              placeholder="Untitled Project Brief"
+              className="mt-0.5 -mx-2.5 w-[calc(100%+1.25rem)] rounded-[10px] border border-transparent bg-transparent px-2.5 py-1 text-[15px] font-semibold tracking-[-0.015em] text-[#11131D] placeholder:font-normal placeholder:text-[#9CA3AF] hover:bg-[#F6F6F8] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none dark:text-[#F8F8FA] dark:placeholder:text-[#71717A] dark:hover:bg-white/[0.04] dark:focus:border-white/50 dark:focus:bg-[#16161B]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="brief-client-name"
+              className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9CA3AF] dark:text-[#71717A]"
+            >
+              Client / Prepared For
+            </label>
+            <input
+              id="brief-client-name"
+              type="text"
+              readOnly={readOnly}
+              maxLength={100}
+              value={brief.client_name ?? ""}
+              onChange={(e) =>
+                !readOnly &&
+                onChange({ ...brief, client_name: e.target.value })
+              }
+              placeholder="Add client name (optional)"
+              className="mt-0.5 -mx-2.5 w-[calc(100%+1.25rem)] rounded-[10px] border border-transparent bg-transparent px-2.5 py-1 text-sm font-medium text-[#11131D] placeholder:font-normal placeholder:text-[#9CA3AF] hover:bg-[#F6F6F8] focus:border-[#11131D] focus:bg-[#FFFFFF] focus:outline-none dark:text-[#F8F8FA] dark:placeholder:text-[#71717A] dark:hover:bg-white/[0.04] dark:focus:border-white/50 dark:focus:bg-[#16161B]"
+            />
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#11131D] dark:text-[#F8F8FA]">
             Verified Project Brief

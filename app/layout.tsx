@@ -21,21 +21,21 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Verba — Quote-Verified Client Briefs",
+  title: "Verba — Turn Messy Client Chats Into Quote-Backed Project Briefs",
   description:
-    "Deterministic Rust/WASM quote verification and ambiguity detection for turning messy client messages into grounded project briefs.",
+    "Paste a WhatsApp message or email. Verba extracts confirmed scope, flags vague details, blocks AI hallucinations locally in Rust/WASM, and seals tamper-proof briefs.",
   openGraph: {
     type: "website",
-    title: "Verba — Quote-Verified Client Briefs",
+    title: "Verba — Turn Messy Client Chats Into Quote-Backed Project Briefs",
     description:
-      "Turn messy client chats and emails into verified project briefs with Rust/WASM quote grounding and ambiguity detection.",
+      "Paste a WhatsApp message or email. Verba extracts confirmed scope, flags vague details, blocks AI hallucinations locally in Rust/WASM, and seals tamper-proof briefs.",
     siteName: "Verba",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Verba — Quote-Verified Client Briefs",
+    title: "Verba — Turn Messy Client Chats Into Quote-Backed Project Briefs",
     description:
-      "Deterministic Rust/WASM quote verification and ambiguity detection for client briefs.",
+      "Paste a WhatsApp message or email. Verba extracts confirmed scope, flags vague details, blocks AI hallucinations locally in Rust/WASM, and seals tamper-proof briefs.",
   },
 };
 
