@@ -1766,7 +1766,19 @@ export function VerbaWorkspace() {
                 : "mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-8 lg:px-10"
             }
           >
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsHistoryOpen(false);
+                if (hasResult) {
+                  handleRequestNewMessage();
+                } else {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+              aria-label={hasResult ? "Back to Verba home" : "Verba Briefs"}
+              className="flex cursor-pointer items-center gap-3 rounded-xl text-left"
+            >
               <VerbaMark size={28} />
               <h1 className="flex items-baseline text-2xl leading-none tracking-[-0.03em] sm:text-[1.75rem]">
                 <span className="relative font-bold text-[#11131D] dark:text-[#FFFFFF]">
@@ -1780,7 +1792,7 @@ export function VerbaWorkspace() {
                   Briefs
                 </span>
               </h1>
-            </div>
+            </button>
 
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -3323,7 +3335,7 @@ export function VerbaWorkspace() {
           data-testid="verba-toast"
           className="no-print pointer-events-none fixed bottom-5 right-5 z-50"
         >
-          <div className="verba-pop-in verba-glass-obsidian pointer-events-auto inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[#FFFFFF]">
+          <div className="verba-pop-in verba-glass-obsidian pointer-events-none inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[#FFFFFF]">
             <span
               aria-hidden="true"
               className={`h-2 w-2 shrink-0 rounded-full ${

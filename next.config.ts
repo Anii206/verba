@@ -2,6 +2,25 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 export default function createNextConfig(phase: string): NextConfig {
+  const isDev =
+    phase === PHASE_DEVELOPMENT_SERVER || process.env.NODE_ENV !== "production";
+
+  const cspDirectives = [
+    "default-src 'self'",
+    isDev
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    isDev ? "connect-src 'self' ws: wss:" : "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "object-src 'none'",
+  ].join("; ");
+
   return {
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
     reactStrictMode: true,
@@ -23,8 +42,7 @@ export default function createNextConfig(phase: string): NextConfig {
             },
             {
               key: "Content-Security-Policy",
-              value:
-                "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+              value: cspDirectives,
             },
           ],
         },
